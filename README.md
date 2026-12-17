@@ -1,45 +1,27 @@
-# SQLite Graph Studio
+# SQL Graph Studio
 
-![SQLite Graph Studio in use](docs/demo-20261405.gif)
+![SQL Graph Studio in use](docs/demo.gif)
 
-A native macOS app to explore SQLite and PostgreSQL databases as interactive graphs. Browse rows, follow relationships, run queries, and export results. PostgreSQL browsing is read-only.
+See a PostgreSQL or SQLite database as a graph. It runs on your computer and only reads.
 
-[**Download the latest release**](../../releases/latest) · **macOS 15+**
+## Start
 
-Open the DMG, drag SQLite Graph Studio to Applications, and launch. No Xcode or Swift required.
-
-## Features
-
-- **Schema graphs** — Explore foreign keys, search tables, and organise large models with groups and notes.
-- **Data browsing** — Sort, filter, inspect records, and follow their relationships. Edit SQLite rows inline.
-- **SQL and exports** — Run queries with explain plans, cancellation, and bounded results; export loaded or matching rows.
-- **Flexible sources** — Open SQLite files, PostgreSQL connection documents or backups, or search an entire project folder.
-- **Migration models** — Explore schemas from versioned SQL files and step through their history without a database server.
-
-## AI coding agents
-
-Connect Codex or Claude Code through **Coding Agents → Install local MCP and skills…** to explore schemas and show graphs and data inside supported chats. Review the setup, install, then restart your agent.
-
-Or register both clients from Terminal after installing the app in `/Applications`:
+Give this to your coding agent, or run it yourself. It needs [Node 26](https://nodejs.org).
 
 ```bash
-"/Applications/SQLiteGraphStudio.app/Contents/MacOS/StudioMCP" setup all
+git clone https://github.com/Albertsteenstrup/sqlgraphstudio.git && cd sqlgraphstudio && npm ci && npm start
 ```
 
-Three included skills: [explore](Skills/database-explore/SKILL.md), [group tables](Skills/graph-clusters/SKILL.md), and [add descriptions](Skills/schema-descriptions/SKILL.md).
+Open http://localhost:4173. A sample database is ready to try.
 
-## Build from source
+## Use
 
-Requires Swift 6.3 and compatible Xcode.
+1. **Connect.** Click the database name. Paste a PostgreSQL connection string from Supabase, Neon or any other host, or choose a SQLite file.
+2. **Explore.** Click a group, then a table. Hover a PK or FK to see the linked tables.
+3. **Go deeper.** Use Find path to join two tables, Rows to read data and SQL to run a query.
 
-```bash
-git clone https://github.com/Albertsteenstrup/SQLiteGraphStudio.git
-cd SQLiteGraphStudio
-bash script/build_and_run.sh
-```
+To connect at start, put `DATABASE_URL=postgresql://…` in a file named `.env`.
 
-## More
+An agent can group your tables with the [graph-clusters](Skills/graph-clusters/SKILL.md) skill.
 
-[User guide](docs/user-guide.md) · [Query and export contracts](docs/query-data-contracts.md) · [Record exploration](docs/record-exploration.md) · [Building and packaging](docs/packaging.md)
-
-[Report an issue](../../issues) with your macOS version and steps to reproduce. [MIT license](LICENSE).
+[MIT license](LICENSE)

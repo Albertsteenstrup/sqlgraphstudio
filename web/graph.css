@@ -1,0 +1,552 @@
+@layer views {
+  .canvas {
+    position: relative;
+    display: flex;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+    background: var(--paper);
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    view-transition-name: canvas;
+    view-transition-group: contain;
+  }
+  .canvas:active {
+    cursor: grabbing;
+  }
+  ::view-transition-group-children(canvas) {
+    overflow: clip;
+  }
+  ::view-transition-group(*.card) {
+    animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
+  }
+  ::view-transition-old(*.card),
+  ::view-transition-new(*.card) {
+    height: 100%;
+    object-fit: none;
+    object-position: 0 0;
+  }
+  .plane {
+    position: absolute;
+    inset: 0 auto auto 0;
+    transform-origin: 0 0;
+  }
+  .plane.glide {
+    transition: transform 0.2s ease-out;
+  }
+  .spot {
+    display: contents;
+  }
+  .spot h3 {
+    position: absolute;
+    margin: 0;
+    font-size: 12px;
+    font-weight: 590;
+    white-space: nowrap;
+  }
+  .spot h3 small {
+    font-weight: 450;
+  }
+  .alone {
+    position: absolute;
+    width: 200px;
+    translate: -50%;
+    text-align: center;
+    color: var(--soft);
+  }
+
+  .card {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    border-radius: 9px;
+    background: var(--card);
+    box-shadow:
+      var(--shadow),
+      inset 0 0 0 1px var(--line);
+    cursor: default;
+    view-transition-class: card;
+    transition:
+      box-shadow 0.15s,
+      opacity 0.15s;
+  }
+  .card:hover,
+  .card:focus-within,
+  .near .card {
+    z-index: 1;
+    box-shadow:
+      0 5px 18px #133d3414,
+      inset 0 0 0 1px #a9c3bd;
+  }
+  .main .card {
+    box-shadow:
+      0 3px 14px #1e665710,
+      inset 0 0 0 1.4px #4e9d92;
+  }
+  .card header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+    padding: 0 13px;
+  }
+  .card header > div {
+    flex: 1;
+    min-width: 0;
+  }
+  .card .title {
+    display: flex;
+    justify-content: flex-start;
+    gap: 4px;
+    width: 100%;
+    padding: 0;
+    border-radius: 4px;
+    font-weight: 590;
+    letter-spacing: -0.15px;
+    color: var(--ink);
+    outline: none;
+  }
+  .card .title:hover {
+    background: none;
+  }
+  .card .title::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 9px;
+  }
+  .card .title:focus-visible::after {
+    outline: 2px solid #21a393;
+    outline-offset: 1px;
+  }
+  .card .title svg {
+    margin-left: auto;
+    color: var(--faint);
+  }
+  .main .card:not(.open) .title svg {
+    translate: 0 9px;
+  }
+  .card.open [aria-expanded='true'] svg {
+    rotate: 180deg;
+  }
+  .card .summary {
+    display: flex;
+    font-size: 11.6px;
+    font-variant-numeric: tabular-nums;
+    white-space: pre;
+  }
+  .card header > .icon {
+    position: absolute;
+    z-index: 1;
+    right: 6px;
+    bottom: 5px;
+    width: 24px;
+    height: 24px;
+    color: var(--faint);
+  }
+  .card.open header > .icon {
+    right: -6px;
+    bottom: 10px;
+  }
+  .neighbor .card:not(.open) .summary {
+    padding-right: 18px;
+  }
+  .far .card {
+    border-radius: 7px;
+    background: none;
+    box-shadow: inset 0 0 0 1px var(--line);
+  }
+  .spot h3.far {
+    font-weight: 450;
+    color: var(--soft);
+  }
+  .far .card header {
+    gap: 7px;
+    padding: 0 9px;
+  }
+  .far .card .title {
+    font-size: 12px;
+    font-weight: 450;
+    color: var(--soft);
+  }
+  .step .card code {
+    display: block;
+    line-height: 24px;
+    color: var(--soft);
+  }
+
+  .card.open {
+    padding: 0 14px;
+    border-radius: 11px;
+  }
+  .card.open header {
+    flex: 0 0 44px;
+    position: relative;
+    padding: 0;
+  }
+  .card.open .title {
+    font-size: 14.5px;
+  }
+  .card dl {
+    display: grid;
+    grid-template-columns: 1.3fr 1.2fr 1fr 0.8fr;
+    gap: 6px;
+    padding: 2px 0 8px;
+    font-variant-numeric: tabular-nums;
+  }
+  .card dl div {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  .card dt {
+    font-size: 11px;
+    color: var(--soft);
+  }
+  .card dd {
+    font-size: 13.5px;
+    font-weight: 590;
+    letter-spacing: -0.3px;
+  }
+  .card .tabs {
+    gap: 17px;
+    padding: 0;
+    border-bottom: 1px solid var(--line);
+    border-radius: 0;
+    background: none;
+  }
+  .card .tabs button {
+    flex: none;
+    margin-bottom: -1px;
+    padding: 7px 0 6px;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    font-size: 13px;
+    background: none;
+  }
+  .card .tabs button[aria-pressed='true'] {
+    border-color: var(--accent);
+    color: var(--ink);
+    box-shadow: none;
+  }
+  .card .chips {
+    display: flex;
+    gap: 5px;
+    padding: 9px 0 6px;
+  }
+  .card .chips button {
+    justify-content: flex-start;
+    overflow: hidden;
+    padding: 2px 6px;
+    border-radius: 5px;
+    font-size: 11px;
+    color: var(--deep);
+    background: #e9f2ef;
+  }
+  .card .chips button:hover {
+    background: var(--wash);
+  }
+  .card .chips button[aria-pressed='true'] {
+    color: white;
+    background: var(--accent);
+  }
+  .card .list {
+    flex: 1;
+    min-height: 0;
+    margin-inline: -6px -10px;
+    padding-inline: 6px 10px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    user-select: text;
+    padding-bottom: 12px;
+    mask-image: linear-gradient(black calc(100% - 14px), transparent);
+  }
+  .card .field {
+    width: 100%;
+    min-height: 31px;
+    padding: 0;
+  }
+  .card button.field {
+    margin-inline: -6px;
+    width: calc(100% + 12px);
+    padding-inline: 6px;
+    color: var(--ink);
+  }
+  .card .link-row {
+    padding: 7px 4px;
+  }
+  .card footer {
+    flex: 0 0 39px;
+    display: flex;
+    align-items: center;
+    border-top: 1px solid var(--line);
+  }
+  .card footer button {
+    padding: 4px 0;
+    font-size: 12px;
+    gap: 6px;
+    color: var(--deep);
+  }
+  .card footer button:hover {
+    background: none;
+    color: var(--accent);
+  }
+  .more .card header > svg {
+    color: var(--faint);
+  }
+  .more .card.open {
+    padding-bottom: 8px;
+  }
+  .more .card .list {
+    margin-top: 6px;
+  }
+
+  .wires {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: visible;
+    fill: none;
+    stroke: currentColor;
+  }
+  .wires g path {
+    stroke-width: 1.35;
+    opacity: 0.58;
+    transition: opacity 0.15s;
+  }
+  .wires g.hot path,
+  .wires g:has(.hit:hover) path {
+    stroke-width: 2;
+    opacity: 1;
+  }
+  .wires g .hit {
+    stroke: transparent;
+    stroke-width: 15;
+    cursor: pointer;
+    pointer-events: stroke;
+  }
+  .bond {
+    color: #a9bcb7;
+    stroke-width: 1.1;
+    opacity: 0.6;
+    transition: opacity 0.15s;
+  }
+  .lit .bond {
+    opacity: 0.12;
+  }
+  .lit .bond.out,
+  .lit .bond.in {
+    stroke-width: 1.6;
+    opacity: 0.85;
+  }
+  .bond.out {
+    color: var(--out);
+  }
+  .bond.in {
+    color: var(--in);
+  }
+  .lit .wires g:not(.hot) path:not(.hit) {
+    opacity: 0.16;
+  }
+  .lit .spot:not(.main, .near) > :is(.card, .joint) {
+    transition-delay: 0.06s;
+    opacity: 0.38;
+  }
+  .count {
+    position: absolute;
+    translate: -50% -50%;
+    padding: 0 4px;
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 590;
+    line-height: 14px;
+    font-variant-numeric: tabular-nums;
+    background: var(--paper);
+    pointer-events: none;
+  }
+  button.joint {
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    translate: -50% -50%;
+    border-radius: 50%;
+  }
+  .joint svg {
+    fill: currentColor;
+  }
+  .link-card {
+    position: fixed;
+    inset: auto;
+    width: 268px;
+    margin: 0;
+    padding: 14px;
+    translate: -50%;
+    border: 0;
+    border-radius: 11px;
+    color: var(--ink);
+    background: var(--card);
+    box-shadow:
+      var(--lift),
+      0 0 0 1px var(--line);
+    cursor: default;
+    overflow-wrap: anywhere;
+  }
+  .link-card section {
+    display: grid;
+    gap: 3px;
+    padding-top: 8px;
+  }
+  .link-card section + section {
+    margin-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .link-card code {
+    font-size: 11.5px;
+    color: var(--soft);
+  }
+  .link-card button {
+    justify-self: start;
+    padding: 4px 0;
+    font-size: 12px;
+    color: var(--deep);
+  }
+  .link-card button:hover {
+    background: none;
+    color: var(--accent);
+  }
+
+  .zoom {
+    position: absolute;
+    left: 20px;
+    bottom: 20px;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 10px;
+    background: var(--card);
+    box-shadow:
+      var(--shadow),
+      0 0 0 1px var(--line);
+    cursor: default;
+  }
+  .zoom button:not(.icon) {
+    width: 48px;
+    padding: 5px 0;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+  }
+  .place {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+  .found {
+    display: grid;
+    gap: 1px;
+    max-height: 46dvh;
+    overflow-y: auto;
+  }
+  .found button {
+    justify-content: flex-start;
+    padding: 8px 10px;
+    font-weight: 450;
+    color: var(--ink);
+  }
+  .found button[aria-current='true'] {
+    background: var(--wash);
+  }
+
+  .canvas.stack {
+    display: block;
+    padding: 16px 16px 28px;
+    overflow-y: auto;
+    cursor: auto;
+    touch-action: pan-y;
+  }
+  .stack .plane {
+    position: static;
+  }
+  .stack .spot {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    padding-top: 10px;
+  }
+  .stack .spot:first-child {
+    padding-top: 0;
+  }
+  .stack .neighbor,
+  .stack .more {
+    grid-template-columns: 28px minmax(0, 1fr);
+  }
+  .stack .spot h3 {
+    position: static;
+    grid-area: 1 / 1 / auto / span 2;
+    padding: 12px 0 10px;
+  }
+  .stack .card {
+    position: relative;
+    grid-area: 2 / -2;
+    min-height: 54px;
+  }
+  .stack .step .card header {
+    padding-block: 8px;
+  }
+  .stack .joint {
+    position: relative;
+    z-index: 1;
+    translate: none;
+    grid-area: 2 / 1;
+    align-self: start;
+    margin: 15px 0 0 7px;
+  }
+  .stack .joint.in {
+    rotate: 180deg;
+  }
+  .stack .step .joint {
+    grid-area: 1 / 1;
+    margin: 0 0 10px 8px;
+    rotate: 90deg;
+  }
+  .stack .step .joint.in {
+    rotate: 270deg;
+  }
+  .stack .neighbor::before,
+  .stack .neighbor::after,
+  .stack .more::before,
+  .stack .more::after {
+    content: '';
+    grid-area: 2 / 1;
+    margin: -10px 0 0 10px;
+    border-left: 1px solid var(--edge);
+  }
+  .stack .neighbor::after,
+  .stack .more::after {
+    height: 1px;
+    margin-top: 27px;
+    background: var(--edge);
+  }
+  .stack .spot:last-child::before,
+  .stack .spot:has(+ .spot > h3)::before {
+    height: 37px;
+  }
+  .stack .alone {
+    position: static;
+    width: auto;
+    padding-top: 14px;
+    translate: none;
+  }
+
+  @container (max-width: 800px) {
+    .actions .word {
+      display: none;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .plane.glide {
+      transition: none;
+    }
+  }
+}

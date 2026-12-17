@@ -1,0 +1,33 @@
+{
+  "name": "Store",
+  "clusters": [
+    {
+      "label": "Auth & Access",
+      "tables": ["roles", "users", "user_roles", "sessions", "permissions"]
+    },
+    {
+      "label": "HR",
+      "tables": ["departments", "employees", "salaries", "time_off", "evaluations"]
+    },
+    {
+      "label": "CRM",
+      "tables": ["customers", "contacts", "leads", "deals", "activities"]
+    },
+    {
+      "label": "Catalog",
+      "tables": ["categories", "products", "product_categories", "suppliers", "tags"]
+    },
+    {
+      "label": "Fulfillment",
+      "tables": ["orders", "order_lines", "warehouses", "bins", "stock_levels", "stock_movements"]
+    },
+    {
+      "label": "Billing",
+      "tables": ["invoices", "invoice_lines", "payments", "taxes", "payment_methods"]
+    },
+    {
+      "label": "Support",
+      "tables": ["tickets", "ticket_messages", "articles", "feedback"]
+    }
+  ]
+}
