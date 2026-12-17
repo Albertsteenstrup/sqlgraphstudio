@@ -1,4 +1,13 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type ReactNode,
+  type SyntheticEvent,
+  type ToggleEvent
+} from 'react'
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -11,6 +20,7 @@ import {
   X,
   type LucideIcon
 } from 'lucide-react'
+import { between } from './format.ts'
 import type { Edge, Field, Table, Tone } from './types.ts'
 
 type IconButtonProps = Omit<ComponentProps<'button'>, 'type' | 'className' | 'title'> & {
@@ -66,6 +76,41 @@ export function Modal({ title, close, children }: { title: string; close: () => 
       </header>
       {children}
     </dialog>
+  )
+}
+
+type PopupProps = Omit<ComponentProps<'button'>, 'type'> & { face: ReactNode }
+
+export const closePopup = (e: SyntheticEvent) => e.currentTarget.closest<HTMLElement>('[popover]')?.hidePopover()
+
+export function Popup({ face, children, ...props }: PopupProps) {
+  const id = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  const [open, setOpen] = useState(false)
+
+  function place({ newState, currentTarget: { style } }: ToggleEvent<HTMLDivElement>) {
+    const box = button.current?.getBoundingClientRect()
+    if (!box || newState === 'closed') return
+    setOpen(true)
+    const below = box.y < innerHeight / 2
+    style.left = between(142, box.x + box.width / 2, innerWidth - 142) + 'px'
+    style.top = below ? box.bottom + 6 + 'px' : 'auto'
+    style.bottom = below ? 'auto' : innerHeight - box.y + 6 + 'px'
+    style.maxHeight = (below ? innerHeight - box.bottom : box.y) - 14 + 'px'
+  }
+  function settle({ newState, currentTarget }: ToggleEvent<HTMLDivElement>) {
+    if (newState === 'closed') setOpen(false)
+    else currentTarget.querySelector('button')?.focus()
+  }
+  return (
+    <>
+      <button type="button" ref={button} popoverTarget={id} {...props}>
+        {face}
+      </button>
+      <div id={id} popover="auto" className="popup" onBeforeToggle={place} onToggle={settle}>
+        {open && children}
+      </div>
+    </>
   )
 }
 

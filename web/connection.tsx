@@ -132,7 +132,7 @@ export function Connection({ load, close }: ConnectionProps) {
             </label>
           </>
         )}
-        <small>Read-only. Connection details stay in memory on this computer.</small>
+        <small>Connection details stay in memory on this computer.</small>
         <div className="line">
           <button className="primary push" disabled={busy}>
             {busy ? 'Connecting…' : 'Connect'}

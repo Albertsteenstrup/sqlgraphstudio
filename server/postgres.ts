@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs'
-import { Pool, TypeOverrides, types, type PoolClient } from 'pg'
+import { Pool, types, type PoolClient } from 'pg'
 import type { z } from 'zod'
-import type { CatalogTable, PostgresInput, TableId } from '../shared/schema.ts'
-import { tableId } from '../shared/text.ts'
+import type { CatalogTable, PostgresInput, RowEdit, TableId } from '../shared/schema.ts'
+import { quote, tableId } from '../shared/text.ts'
 import { bounded, fingerprint, result, SourceError, type Source } from './source.ts'
 import { parseConnection } from './uri.ts'
 
@@ -17,7 +17,10 @@ const tablesSQL = `
     json_agg(json_build_object(
       'name', a.attname, 'type', format_type(a.atttypid, a.atttypmod),
       'pk', COALESCE(a.attnum = ANY(pk.conkey), false), 'required', a.attnotnull,
-      'filled', CASE WHEN a.attnotnull THEN 1 ELSE 1 - s.null_frac END
+      'filled', CASE WHEN a.attnotnull THEN 1 ELSE 1 - s.null_frac END,
+      'editable', c.relkind IN ('r','p') AND pk.conkey IS NOT NULL AND a.attgenerated = '' AND a.attidentity <> 'a'
+        AND a.atttypid <> 'bytea'::regtype AND has_column_privilege(c.oid, a.attnum, 'UPDATE')
+        AND current_setting('default_transaction_read_only') = 'off' AND NOT pg_is_in_recovery()
     ) ORDER BY a.attnum) AS fields
   FROM pg_catalog.pg_class c
   JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
@@ -44,11 +47,16 @@ const linksSQL = `
 type TableRow = Omit<CatalogTable, 'id'> & { oid: number }
 type LinkRow = { source: number; destination: number; keys: string[]; target: string[] }
 
-const exact = new TypeOverrides()
-const { DATE, TIMESTAMP, TIMESTAMPTZ, INTERVAL, JSON: json, JSONB } = types.builtins
-const [textArray, ...textLikeArrays] = [1009, 1115, 1182, 1185, 1187, 1231]
-for (const type of [DATE, TIMESTAMP, TIMESTAMPTZ, INTERVAL, json, JSONB]) exact.setTypeParser(type, String)
-for (const type of textLikeArrays) exact.setTypeParser(type, types.getTypeParser(textArray))
+const { BOOL, BYTEA } = types.builtins
+const asWritten = {
+  getTypeParser: (type: number) => (type === BOOL || type === BYTEA ? types.getTypeParser(type) : String)
+}
+
+function update(table: string, { key, set }: RowEdit) {
+  const pairs = [...set, ...key].map(({ column }, i) => `${quote(column)} = $${i + 1}`)
+  const [values, match] = [pairs.slice(0, set.length).join(', '), pairs.slice(set.length).join(' AND ')]
+  return `UPDATE ${table} SET ${values} WHERE ${match} RETURNING *`
+}
 
 function connectionError(error: Error & { code?: string }, database: string) {
   const { code = '', message } = error
@@ -100,15 +108,15 @@ export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>,
   pool.on('error', () => {})
   pool.on('connect', client => client.on('error', () => {}))
 
-  async function read<T>(work: (client: PoolClient) => Promise<T>) {
+  async function transact<T>(begin: string, end: string, work: (client: PoolClient) => Promise<T>) {
     const client = await pool.connect().catch(error => {
       throw connectionError(error, database)
     })
     try {
-      await client.query('BEGIN READ ONLY')
+      await client.query(begin)
       await client.query("SET LOCAL statement_timeout = '12s'")
       const output = await work(client)
-      await client.query('ROLLBACK')
+      await client.query(end)
       client.release()
       return output
     } catch (error) {
@@ -116,6 +124,7 @@ export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>,
       throw error
     }
   }
+  const read = <T>(work: (client: PoolClient) => Promise<T>) => transact('BEGIN READ ONLY', 'ROLLBACK', work)
 
   return {
     catalog: () =>
@@ -140,13 +149,29 @@ export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>,
           values: params,
           rowMode: 'array' as const,
           queryMode: 'extended',
-          types: exact
+          types: asWritten
         }
         const { fields, rows } = await client.query<unknown[]>(statement)
         return result(
           fields.map(field => field.name),
           rows
         )
+      }),
+    edit: ({ table: { schema, name: label }, edits }) =>
+      transact('BEGIN', 'COMMIT', async client => {
+        const rows: unknown[][] = []
+        for (const edit of edits) {
+          const found = await client.query<unknown[]>({
+            text: update(tableId(schema, label), edit),
+            values: [...edit.set, ...edit.key].map(({ value }) => value),
+            rowMode: 'array',
+            types: asWritten
+          })
+          if (found.rows.length !== 1)
+            throw new SourceError('A row is gone, or you may not change it. Nothing was saved.')
+          rows.push(...found.rows)
+        }
+        return rows
       }),
     close: () => pool.end()
   }

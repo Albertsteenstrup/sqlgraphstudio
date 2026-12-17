@@ -96,6 +96,25 @@ test('an upload opens, answers and closes', async () => {
   assert.equal((await act('catalog', null, data.token)).data.code, 'expired')
 })
 
+test('clusters stay with a database that changes', async () => {
+  async function upload(sql: string) {
+    const db = new DatabaseSync(':memory:')
+    db.exec(sql)
+    const { data } = await act('sqlite', db.serialize(), '', { 'X-Name': 'clusters-test.sqlite' })
+    db.close()
+    return data
+  }
+  const spec = [{ label: 'Animals', tables: ['pets'] }]
+  const first = await upload('CREATE TABLE pets (name text)')
+  assert.equal(first.catalog.clusters, null)
+  assert.deepEqual((await act('clusters', spec, first.token)).data.clusters, spec)
+  const { token, catalog } = await upload('CREATE TABLE pets (name text); CREATE TABLE owners (name text)')
+  assert.deepEqual([catalog.clusters, catalog.tables.length], [spec, 2])
+  const wrong = [{ label: 'Animals', tables: ['gone'] }]
+  assert.equal((await act('clusters', wrong, token)).data.error, 'There is no table "gone".')
+  assert.equal((await act('clusters', null, token)).data.clusters, null)
+})
+
 test('each DATABASE_URL is a saved database, and one that fails keeps its URI secret', async () => {
   const uri = `postgres://me:s3cret@localhost:${await freePort()}/app`
   const saved = await serve({

@@ -306,6 +306,30 @@
     text-align: center;
     color: var(--soft);
   }
+  .popup {
+    position: fixed;
+    inset: auto;
+    width: 268px;
+    margin: 0;
+    padding: 14px;
+    translate: -50%;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 11px;
+    color: var(--ink);
+    background: var(--card);
+    box-shadow:
+      var(--lift),
+      0 0 0 1px var(--line);
+    font:
+      13px/1.48 Inter,
+      sans-serif;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: default;
+    user-select: text;
+  }
   .notice {
     display: flex;
     align-items: flex-start;

@@ -10,7 +10,7 @@ const entry = (schema: string | null, name: string): CatalogTable => ({
   schema,
   name,
   view: name === 'report',
-  fields: [{ name: 'id', type: 'integer', pk: true, required: true, filled: 1 }],
+  fields: [{ name: 'id', type: 'integer', pk: true, required: true, filled: 1, editable: false }],
   rows: 1,
   bytes: 1
 })
@@ -22,11 +22,11 @@ const index = (tables: CatalogTable[], clusters: ClusterSpec | null) =>
       name: 'Test',
       engine: 'SQLite',
       sample: false,
-      clusters: null,
+      clusters,
       tables,
       links: tables.slice(1, 2).map(({ id }) => ({ from: id, to: id, keys: ['id'], target: ['id'] }))
     },
-    { clusters, schemas: [...new Set(tables.map(t => t.schema ?? ''))] }
+    [...new Set(tables.map(t => t.schema ?? ''))]
   )
 
 const plain = (names: string[], clusters: ClusterSpec | null = null) =>

@@ -5,7 +5,8 @@ import { basename, extname, join } from 'node:path'
 import { buffer } from 'node:stream/consumers'
 import { build } from 'esbuild'
 import { z } from 'zod'
-import { DatabaseName, PostgresInput, QueryInput, type Failure, type Session } from '../shared/schema.ts'
+import { DatabaseName, EditInput, PostgresInput, QueryInput, type Failure, type Session } from '../shared/schema.ts'
+import { saveClusters, withClusters } from './clusters.ts'
 import { postgres } from './postgres.ts'
 import { SourceError, type Source } from './source.ts'
 import { sqliteSource } from './sqlite-process.ts'
@@ -93,7 +94,7 @@ async function connect(source: Source, previous: string): Promise<Session> {
     const token = randomUUID()
     sessions.set(token, { source, timer: setTimeout(drop, idle, token).unref() })
     await drop(previous)
-    return { catalog, token }
+    return { catalog: await withClusters(catalog), token }
   } catch (error) {
     await source.close()
     throw error
@@ -117,18 +118,25 @@ async function json<T>(request: IncomingMessage, schema: z.ZodType<T>) {
 async function act(request: IncomingMessage, token: string) {
   switch (request.url) {
     case '/api/catalog':
-      return current(token).catalog()
+      return withClusters(await current(token).catalog())
     case '/api/query': {
       const { sql, params } = await json(request, QueryInput)
       return current(token).query(sql, params)
+    }
+    case '/api/edit': {
+      const { edit } = current(token)
+      if (!edit) throw new SourceError('This database cannot be edited here.')
+      return edit(await json(request, EditInput))
     }
     case '/api/databases':
       return names
     case '/api/open': {
       const catalog = await current(await json(request, DatabaseName)).catalog()
       await drop(token)
-      return catalog
+      return withClusters(catalog)
     }
+    case '/api/clusters':
+      return saveClusters(await current(token).catalog(), await json(request, z.unknown()))
     case '/api/postgres':
       return connect(postgres(await json(request, PostgresInput)), token)
     case '/api/sqlite': {

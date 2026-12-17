@@ -6,7 +6,7 @@
     overflow: auto;
     display: flex;
     flex-direction: column;
-    scroll-padding-block: 40px 8px;
+    scroll-padding: 42px 8px 8px 64px;
   }
   .grid table {
     width: 100%;
@@ -14,17 +14,19 @@
     border-spacing: 0;
     font: 12px/1.4 var(--mono);
     font-variant-numeric: tabular-nums;
+    user-select: none;
+    outline: none;
   }
-  .grid th,
-  .grid td {
+  .grid :is(th, td) {
     max-width: 300px;
     height: 34px;
-    padding: 0 14px;
+    padding: 0 12px;
     overflow: hidden;
     white-space: nowrap;
     text-overflow: ellipsis;
     text-align: left;
-    border-bottom: 1px solid var(--line);
+    border: solid var(--line);
+    border-width: 0 1px 1px 0;
   }
   .grid tr::after {
     content: '';
@@ -39,73 +41,130 @@
   }
   .grid th {
     position: sticky;
-    top: 0;
-    z-index: 1;
     background: var(--paper);
     color: var(--soft);
+    font-weight: 400;
+  }
+  .grid thead th {
+    top: 0;
+    z-index: 3;
     font:
       550 12px Inter,
       sans-serif;
   }
-  .grid th button {
-    padding: 4px 0;
-    font: inherit;
-    color: inherit;
-    background: none;
+  .grid tbody th,
+  .grid thead th:first-child {
+    left: 0;
+    z-index: 2;
+    width: 56px;
+    min-width: 56px;
+    text-align: right;
   }
-  .grid th svg {
+  .grid thead th:first-child {
+    z-index: 4;
+  }
+  .grid thead span {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .grid thead .clip {
+    display: block;
+    flex: 1;
+  }
+  .grid thead .menu {
+    width: 22px;
+    height: 22px;
+    margin-right: -6px;
+    border-radius: 5px;
     opacity: 0;
   }
-  .grid th:is(:hover, :focus-within, [aria-sort]) svg {
+  .grid th:hover .menu,
+  .grid .menu:is(:focus-visible, [aria-pressed='true'], :has(+ :popover-open)) {
     opacity: 1;
+  }
+  .grid .menu[aria-pressed='true'] {
+    color: var(--deep);
+    background: var(--wash);
   }
   .grid .numeric {
     text-align: right;
   }
-  .grid .numeric button {
-    flex-direction: row-reverse;
+  .grid td {
+    position: relative;
+    cursor: cell;
   }
-  .grid :is(th, td):first-child {
-    position: sticky;
-    left: 0;
-    width: 56px;
-    min-width: 56px;
-    padding: 0 12px;
-    text-align: right;
-    color: var(--soft);
-    background: var(--paper);
-  }
-  .grid th:first-child {
-    z-index: 2;
-  }
-  .grid td button {
-    padding: 2px 0;
-    font: inherit;
-    color: inherit;
-  }
-  .grid td a {
-    color: var(--deep);
-    text-decoration: underline;
-    text-decoration-color: #05796b40;
-    text-underline-offset: 3px;
-  }
-  .grid td a:hover {
-    text-decoration-color: currentColor;
-  }
-  .row-body tbody tr {
-    cursor: pointer;
-  }
-  .row-body tbody tr:hover td,
-  .row-body tbody tr:hover {
-    background: var(--paper);
-  }
-  .grid tbody tr[aria-selected='true'],
-  .grid tbody tr[aria-selected='true'] td {
+  .grid td[aria-selected='true'] {
     background: var(--wash);
   }
-  .grid tr[aria-selected='true'] td:first-child {
+  .grid tr:has([aria-selected='true']) th {
     color: var(--deep);
-    box-shadow: inset 3px 0 var(--accent);
+    background: var(--hover);
+  }
+  .grid td[id] {
+    box-shadow: inset 0 0 0 1px var(--faint);
+  }
+  .grid table:focus-within td[id] {
+    background: var(--card);
+    box-shadow: inset 0 0 0 2px var(--accent);
+  }
+  .grid td:has(> textarea) {
+    z-index: 1;
+    overflow: visible;
+    color: transparent;
+  }
+  .grid textarea {
+    position: absolute;
+    top: 0;
+    left: 0;
+    field-sizing: content;
+    min-width: 100%;
+    max-width: 420px;
+    min-height: 100%;
+    max-height: 240px;
+    padding: 7px 11px;
+    border: 1px solid var(--accent);
+    border-radius: 3px;
+    outline: 1px solid var(--accent);
+    box-shadow: var(--lift);
+    font: inherit;
+    text-align: left;
+    color: var(--ink);
+    resize: none;
+    user-select: text;
+  }
+  .grid .follow {
+    position: absolute;
+    top: 5px;
+    right: 5px;
+    display: grid;
+    place-content: center;
+    width: 23px;
+    height: 23px;
+    padding: 0;
+    border-radius: 5px;
+    color: var(--deep);
+    background: var(--card);
+    box-shadow: 0 0 0 1px var(--edge);
+    cursor: pointer;
+    opacity: 0;
+  }
+  .grid .numeric .follow {
+    right: auto;
+    left: 5px;
+  }
+  .grid td:has(> .follow) {
+    padding-right: 36px;
+  }
+  .grid td.numeric:has(> .follow) {
+    padding: 0 12px 0 42px;
+  }
+  .grid .follow:hover {
+    background: var(--wash);
+  }
+  .grid td:is(:hover, [id]) .follow,
+  .grid .follow:is(:focus-visible, :has(+ :popover-open)) {
+    opacity: 1;
   }
   .blank {
     color: var(--soft);
@@ -119,14 +178,6 @@
     padding: 8px 14px;
     border-bottom: 1px solid var(--line);
     font-size: 12px;
-  }
-  .row-tools select {
-    height: 34px;
-    max-width: 200px;
-    padding-block: 0;
-  }
-  .row-tools .search {
-    flex: 0 1 220px;
   }
   .chip {
     max-width: 300px;
@@ -171,38 +222,55 @@
     }
   }
 
-  .record {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
-    width: clamp(320px, 26vw, 400px);
-    flex-shrink: 0;
-    padding: 14px 18px 24px;
-    overflow-y: auto;
-    border-left: 1px solid var(--line);
-    background: var(--card);
-    outline: none;
+  .column-menu {
+    display: grid;
+    gap: 8px;
   }
-  .record section {
-    flex-shrink: 0;
+  .column-menu > button {
+    justify-content: flex-start;
   }
-  .record section > div {
-    max-height: 237px;
-    margin-inline: -8px;
-    overflow-y: auto;
+  .column-menu > button[aria-pressed='true'] {
+    color: var(--deep);
+    background: var(--wash);
   }
-  .record dl > div {
-    padding: 8px 0;
+  .column-menu > button.primary {
+    justify-self: end;
+  }
+  .column-menu > label,
+  .column-menu fieldset {
+    display: grid;
+    gap: 6px;
+    margin: 0;
+    padding: 10px 0 0;
+    border: 0;
     border-top: 1px solid var(--line);
+    font-weight: 550;
   }
-  .record dt {
+  .column-menu legend {
+    float: left;
+    padding: 0;
+  }
+  .column-menu fieldset > .line {
+    margin-left: -8px;
+  }
+  .column-menu fieldset > .line button {
+    padding: 2px 8px;
     font-size: 12px;
-    color: var(--soft);
+    color: var(--deep);
   }
-  .record dd {
-    font: 12px/1.55 var(--mono);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
+  .values {
+    display: grid;
+    align-content: start;
+    max-height: 190px;
+    overflow-y: auto;
+    font-weight: 400;
+  }
+  .values label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 2px;
+    cursor: pointer;
   }
 
   .sql {
@@ -243,22 +311,14 @@
     .row-tools {
       padding-inline: 8px;
     }
-    .row-tools select {
-      flex: 1 1 110px;
-    }
-    .row-tools .search {
-      flex: 1 1 130px;
-    }
-    .record {
-      position: absolute;
-      z-index: 3;
-      inset: 0 0 0 auto;
-      width: min(94%, 400px);
-      box-shadow: var(--lift);
-    }
     .restore,
     .primary kbd {
       display: none;
+    }
+  }
+  @media (hover: none) {
+    .grid thead .menu {
+      opacity: 1;
     }
   }
 }

@@ -1,6 +1,6 @@
 ---
 name: connect-database
-description: Connect one or more Supabase, Neon or other PostgreSQL databases to SQL Graph Studio through the provider's CLI. Use when asked to connect, add, save or switch databases, for example one for each application, department or environment.
+description: Connect one or more Supabase, Neon, Lovable or other PostgreSQL databases to SQL Graph Studio, through the provider's CLI or export. Use when asked to connect, add, save or switch databases, for example one for each application, department or environment.
 ---
 
 # Connect a database
@@ -13,13 +13,13 @@ Ask these things in one message, and skip what the person already said:
 
 - Which databases, and the name of each. Use the words of the person. If they give none, propose the name of the project or branch.
 - Where to save the connection. The default is `.env` in this repository, which Git ignores. If the person names another place, or says that they do not want `.env`, never write a connection to `.env`, not even for a short time.
-- For Supabase: may you add a user `graph_studio` that can only read? This changes the database, so wait for a clear yes for each project.
+- For Supabase: may you add a user `graph_studio`? It can only read, unless the person wants to edit cells in the app. This changes the database, so wait for a clear yes for each project.
 
 Never print, log or commit a password or a connection string. Never ask for a password in the chat. Run commands from the root of this repository.
 
 ## Supabase
 
-The CLI cannot read the password of an existing project. Give the app its own user that only reads instead. Never reset the password of the project.
+The CLI cannot read the password of an existing project. Give the app its own user instead. Never reset the password of the project.
 
 1. If `supabase projects list` fails, ask the person to run `supabase login`. Use `supabase projects list` and `supabase branches list --remote=<ref>` to find the ref of each project or branch.
 2. Set `REF`, `NAME` and `SCHEMAS`, then run this in one shell:
@@ -44,6 +44,8 @@ URI="postgresql://graph_studio.$REF:$PASSWORD@$HOST:5432/postgres?sslrootcert=.l
 
 3. Save `URI` in the same shell, as described below. Then run `rm -rf "$WORK"`.
 
+To let the person edit cells in the app, leave out the line with `default_transaction_read_only` and write `select, update` in both lines that grant `select`.
+
 If the user already exists, use `alter role graph_studio password '$PASSWORD';` as the first line. `bypassrls` lets it read rows behind row level security. Leave it out if the person wants those rows hidden.
 
 ## Neon
@@ -55,6 +57,27 @@ If the user already exists, use `alter role graph_studio password '$PASSWORD';` 
 NAME=<name>
 URI=$(npx neonctl connection-string <branch> --project-id <id>)
 ```
+
+The user in this string owns the database, so the person can edit cells in the app. Tell them.
+
+## Lovable
+
+Ask which database the project uses. If it uses its own Supabase project or Neon, follow that section.
+
+The built-in backend, also called Lovable Cloud, accepts no connection from other programs. Do not look for a way around this. Open a copy, and tell the person that it does not follow the live app:
+
+1. Ask the person to open More, Database, Manage, Settings in the Lovable project and to choose Export data. Lovable sends an email when the file is ready. They download the `.backup` file from More, Storage. Lovable allows one export every 24 hours.
+2. This needs PostgreSQL 16 or newer on this computer, both the server and its tools. Run this in one shell:
+
+```bash
+FILE=<path of the .backup file> NAME=<name>
+DB=studio_$(echo "$NAME" | tr 'A-Z' 'a-z')
+createdb "$DB"
+pg_restore --schema=public --no-owner --no-privileges --dbname="$DB" "$FILE"
+URI="postgresql://$(whoami)@localhost:5432/$DB"
+```
+
+`--schema=public` leaves out the accounts and password hashes of the people who use the app. Errors that name `auth` are expected. Report every other error. Ask before you replace an older copy, because edits in it are lost.
 
 ## Another host
 
@@ -84,4 +107,4 @@ Start the app again with `npm start`, because it reads the variables only at the
 curl -s localhost:4173/api/open -H 'Origin: http://localhost:4173' -H 'X-Studio;' -d '"<name in the app>"' | head -c 200
 ```
 
-The answer starts with a key and the name, or with an error that says what to fix. Report the names that work, where you saved them and which users you added.
+The answer starts with a key and the name, or with an error that says what to fix. Then group the tables of each new database with the skill `graph-clusters`, unless the person does not want groups. Report the names that work, where you saved them, which users you added and the groups.

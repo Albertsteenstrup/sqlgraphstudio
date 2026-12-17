@@ -1,7 +1,9 @@
 import type { z } from 'zod'
 import type {
   Catalog,
+  ClusterSpec,
   DatabaseName,
+  EditInput,
   Failure,
   PostgresInput,
   QueryInput,
@@ -13,6 +15,8 @@ type Actions = {
   catalog: { input: null; output: Catalog }
   databases: { input: null; output: string[] }
   open: { input: z.input<typeof DatabaseName>; output: Catalog }
+  clusters: { input: ClusterSpec | null; output: Catalog }
+  edit: { input: EditInput; output: unknown[][] }
   query: { input: z.input<typeof QueryInput>; output: QueryResult }
   postgres: { input: z.input<typeof PostgresInput>; output: Session }
   sqlite: { input: File; output: Session }

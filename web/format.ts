@@ -1,5 +1,7 @@
 import type { Table } from './types.ts'
 
+export const textOf = (value: unknown) => (value === null ? '' : String(value))
+
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 })
 const full = new Intl.NumberFormat('en-US')
 const share = new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 })

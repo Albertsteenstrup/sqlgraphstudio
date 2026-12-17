@@ -13,6 +13,16 @@ export const QueryInput = z.object({
   params: z.array(Parameter).default([])
 })
 
+const Cell = z.object({ column: z.string(), value: z.string().nullable() })
+const RowEdit = z.object({ key: z.array(Cell).min(1), set: z.array(Cell).min(1) })
+export type RowEdit = z.infer<typeof RowEdit>
+
+export const EditInput = z.object({
+  table: z.object({ schema: z.string().nullable(), name: z.string() }),
+  edits: z.array(RowEdit).min(1)
+})
+export type EditInput = z.infer<typeof EditInput>
+
 export const DatabaseName = z.string()
 
 export const PostgresInput = z.object({
@@ -38,6 +48,7 @@ export type CatalogField = {
   pk: boolean
   required: boolean
   filled: number | null
+  editable: boolean
 }
 
 export type CatalogTable = {

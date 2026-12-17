@@ -62,7 +62,8 @@ function readSchema(db: DatabaseSync): Pick<Catalog, 'tables' | 'links'> {
       type: column.type || 'any',
       pk: column.pk > 0,
       required: column.notnull > 0,
-      filled: rows ? (count[`c${index + 1}`] ?? 0) / rows : null
+      filled: rows ? (count[`c${index + 1}`] ?? 0) / rows : null,
+      editable: false
     }))
     const primary = columns.filter(column => column.pk).toSorted((left, right) => left.pk - right.pk)
     return {
@@ -120,7 +121,7 @@ function open(bytes: Buffer, about: Pick<Catalog, 'key' | 'name' | 'sample' | 'c
 }
 
 export const sqlite = (bytes: Buffer, name: string) =>
-  open(bytes, { key: fingerprint(bytes), name, sample: false, clusters: null })
+  open(bytes, { key: fingerprint(name), name, sample: false, clusters: null })
 
 const file = (name: string) => readFileSync(new URL(name, import.meta.url))
 

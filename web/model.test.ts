@@ -38,7 +38,8 @@ function database(
           type: 'text',
           pk: field === 'id',
           required: false,
-          filled: filled[field] ?? null
+          filled: filled[field] ?? null,
+          editable: false
         })),
         rows: 1,
         bytes: 1
@@ -51,7 +52,7 @@ function database(
       target: keys.split(',').map((_, i) => (i ? 'title' : 'id'))
     }))
   }
-  return indexCatalog(catalog, { clusters: null, schemas })
+  return indexCatalog(catalog, schemas)
 }
 
 function table(db: Database, label: string) {

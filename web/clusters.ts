@@ -1,9 +1,8 @@
-import { ClusterSpec, type TableRef } from '../shared/schema.ts'
+import { checkClusters, tableRef } from '../shared/clusters.ts'
+import type { ClusterSpec, TableRef } from '../shared/schema.ts'
 import type { Group, Table, Tone } from './types.ts'
 
 const tones: Tone[] = ['teal', 'blue', 'grape', 'amber', 'rose', 'cyan', 'moss', 'coral']
-
-const tableRef = ({ schema, name }: Table): TableRef => (schema === null ? name : [schema, name])
 
 const byRef = (tables: readonly Table[]) =>
   new Map(tables.filter(t => !t.view).map(t => [JSON.stringify(tableRef(t)), t]))
@@ -81,29 +80,7 @@ function parseJson(text: string): unknown {
   }
 }
 
-export function readClusters(tables: readonly Table[], text: string): ClusterSpec {
-  const { data, error } = ClusterSpec.safeParse(parseJson(text))
-  if (error) {
-    const [issue] = error.issues
-    const place = typeof issue?.path[0] === 'number' ? `Cluster ${issue.path[0] + 1}: ` : ''
-    throw new Error(place + issue?.message)
-  }
-  const known = byRef(tables)
-  const labels = new Set<string>()
-  const used = new Set<string>()
-  for (const cluster of data) {
-    const label = cluster.label.toLowerCase()
-    if (labels.has(label)) throw new Error(`The name "${cluster.label}" is used for two clusters.`)
-    labels.add(label)
-    for (const ref of cluster.tables) {
-      const key = JSON.stringify(ref)
-      if (!known.has(key)) throw new Error(`There is no table ${key}.`)
-      if (used.has(key)) throw new Error(`The table ${key} is listed twice.`)
-      used.add(key)
-    }
-  }
-  return data
-}
+export const readClusters = (tables: readonly Table[], text: string) => checkClusters(tables, parseJson(text))
 
 export const schemaText = (tables: readonly Table[]): string =>
   JSON.stringify(

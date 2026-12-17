@@ -71,8 +71,8 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
 
   useEffect(() => {
     const marked = tree.current?.querySelectorAll('[aria-current]') ?? []
-    if (table) [...marked].at(-1)?.scrollIntoView({ block: 'nearest' })
-  }, [table])
+    if (table) (marked[pins.includes(table.id) ? 1 : 0] ?? marked[0])?.scrollIntoView({ block: 'nearest' })
+  }, [table, pins])
 
   const wanted = term.trim().toLowerCase()
   const ordered = order === 'name' ? db.tables : db.tables.toSorted((a, b) => weight[order](b) - weight[order](a))
@@ -82,7 +82,14 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
     if (wanted) return [{ key: 'matches', label: 'Matches', icon: Search, tables: list, open: true }]
     const pinned = pins.flatMap(id => db.byId.get(id) ?? [])
     const top: Section = { key: 'pinned', label: 'Pinned', icon: Star, tables: pinned, open: true }
-    if (order !== 'name') return [top, { key: 'all', label: 'Tables', icon: Table2, tables: list, open: true }]
+    if (order !== 'name') {
+      const inside = list.filter(({ group }) => group && group === here)
+      return [
+        top,
+        ...(here ? [{ key: groupKey(here), label: here.label, icon: here.tone, tables: inside, open: true }] : []),
+        { key: 'all', label: 'Tables', icon: Table2, tables: list, open: !here }
+      ]
+    }
     const tables = list.filter(({ view }) => !view)
     return [
       top,
@@ -107,7 +114,7 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
 
   function choose(next: Table) {
     if (matchMedia('(max-width: 950px)').matches) toggleRail()
-    go(route.at === 'rows' ? { at: 'rows', table: next, match: [] } : { at: 'table', table: next })
+    go(route.at === 'rows' ? { at: 'rows', table: next, filters: [] } : { at: 'table', table: next })
   }
 
   return (
@@ -142,7 +149,10 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
         <Tabs
           label="Order"
           value={order}
-          set={setOrder}
+          set={next => {
+            setOrder(next)
+            tree.current?.scrollTo({ top: 0 })
+          }}
           items={[
             ['name', 'Name'],
             ['rows', 'Rows'],

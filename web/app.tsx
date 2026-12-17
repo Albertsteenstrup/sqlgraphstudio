@@ -4,8 +4,8 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { flushSync } from 'react-dom'
 import { z } from 'zod'
-import { ClusterSpec, TableId, type Catalog } from '../shared/schema.ts'
-import { api, ApiError, dropToken, messageOf } from './api.ts'
+import { TableId, type Catalog } from '../shared/schema.ts'
+import { api, ApiError, dropToken, messageOf, readToken } from './api.ts'
 import { ClusterEditor } from './cluster-editor.tsx'
 import { Connection } from './connection.tsx'
 import { Editor } from './editor.tsx'
@@ -29,9 +29,8 @@ function Workspace({ catalog, load }: WorkspaceProps) {
     rail: innerWidth > 950,
     schemas: null
   })
-  const [clusters, setClusters] = useStored('clusters:' + catalog.key, ClusterSpec.nullable(), null)
   const { pins, rail, schemas } = choices
-  const db = useMemo(() => indexCatalog(catalog, { clusters, schemas }), [catalog, clusters, schemas])
+  const db = useMemo(() => indexCatalog(catalog, schemas), [catalog, schemas])
 
   const [hash, setHash] = useState(location.hash)
   const route = useMemo(() => parseRoute(hash, db), [hash, db])
@@ -76,10 +75,6 @@ function Workspace({ catalog, load }: WorkspaceProps) {
         go: next => {
           location.hash = formatRoute(next)
         },
-        swap: next => {
-          history.replaceState(null, '', formatRoute(next))
-          setHash(location.hash)
-        },
         open,
         toggleRail,
         sql,
@@ -103,15 +98,14 @@ function Workspace({ catalog, load }: WorkspaceProps) {
           />
         )}
         <section className="work">
-          {route.at === 'rows' ? <Rows {...route} /> : route.at === 'sql' ? <Editor /> : <Graph />}
+          {route.at === 'rows' ? <Rows place={route} /> : route.at === 'sql' ? <Editor /> : <Graph />}
         </section>
       </div>
       {dialog === 'connection' && <Connection load={load} close={() => open(null)} />}
       {dialog === 'clusters' && (
         <ClusterEditor
-          spec={clusters ?? catalog.clusters}
-          stored={clusters !== null}
-          save={setClusters}
+          spec={catalog.clusters}
+          save={async spec => load(await api('clusters', spec))}
           close={() => open(null)}
         />
       )}
@@ -133,7 +127,18 @@ function App() {
   }
   useEffect(openHome, [])
 
-  if (catalog) return <Workspace key={catalog.key} catalog={catalog} load={setCatalog} />
+  useEffect(() => {
+    async function refresh() {
+      const token = readToken()
+      const next = await api('catalog', null).catch(() => null)
+      if (!next || token !== readToken() || document.querySelector('dialog[open]')) return
+      setCatalog(old => (old && JSON.stringify(old) !== JSON.stringify(next) ? next : old))
+    }
+    addEventListener('focus', refresh)
+    return () => removeEventListener('focus', refresh)
+  }, [])
+
+  if (catalog) return <Workspace key={readToken()} catalog={catalog} load={setCatalog} />
   return (
     <main className="start">
       <Empty>

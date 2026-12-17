@@ -11,12 +11,11 @@ import { CopyButton, Empty, IconButton, Modal, Notice, SearchBox, TableName } fr
 
 type ClusterEditorProps = {
   spec: ClusterSpec | null
-  stored: boolean
-  save: (spec: ClusterSpec | null) => void
+  save: (spec: ClusterSpec | null) => Promise<void>
   close: () => void
 }
 
-export function ClusterEditor({ spec, stored, save, close }: ClusterEditorProps) {
+export function ClusterEditor({ spec, save, close }: ClusterEditorProps) {
   const { db } = useStudio()
   const tables = [...db.byId.values()].filter(({ view }) => !view)
   const [groups, setGroups] = useState(() =>
@@ -78,10 +77,7 @@ export function ClusterEditor({ spec, stored, save, close }: ClusterEditorProps)
       })
   }
 
-  function store(next: ClusterSpec | null) {
-    save(next)
-    close()
-  }
+  const store = (next: ClusterSpec | null) => save(next).then(close, problem => setError(messageOf(problem)))
 
   return (
     <Modal title="Clusters" close={close}>
@@ -162,7 +158,7 @@ export function ClusterEditor({ spec, stored, save, close }: ClusterEditorProps)
           JSON
         </button>
         {json !== null && <CopyButton label="Copy schema" value={schemaText(tables)} />}
-        {stored && (
+        {spec && (
           <button type="button" onClick={() => store(null)}>
             Automatic
           </button>

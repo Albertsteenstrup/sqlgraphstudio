@@ -1,4 +1,4 @@
-import type { Catalog, CatalogTable, ClusterSpec, TableId } from '../shared/schema.ts'
+import type { Catalog, CatalogTable, TableId } from '../shared/schema.ts'
 import { groupTables } from './clusters.ts'
 import type { Database, Edge, MapLink, Neighbor, Table } from './types.ts'
 
@@ -31,10 +31,7 @@ function connect(catalog: Catalog, byId: Map<TableId, Table>) {
   }
 }
 
-export function indexCatalog(
-  catalog: Catalog,
-  choices: { clusters: ClusterSpec | null; schemas: string[] | null }
-): Database {
+export function indexCatalog(catalog: Catalog, chosen: string[] | null): Database {
   const all = catalog.tables.map((table, index): Table => ({
     ...table,
     index,
@@ -46,11 +43,11 @@ export function indexCatalog(
   }))
   const byId = new Map(all.map(t => [t.id, t]))
   connect(catalog, byId)
-  const shown = shownSchemas(catalog.tables, choices.schemas)
+  const shown = shownSchemas(catalog.tables, chosen)
   const tables = all.filter(t => shown.has(t.schema))
   const groups = groupTables(
     tables.filter(t => !t.view),
-    choices.clusters ?? catalog.clusters
+    catalog.clusters
   )
   for (const group of groups) for (const table of group.tables) table.group = group
   const schemas = [...Map.groupBy(all, t => t.schema)].map(([name, members]) => ({

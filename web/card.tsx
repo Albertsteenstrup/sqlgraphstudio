@@ -165,7 +165,7 @@ function Contents({ table, heat }: { table: Table; heat: (heat: Heat) => void })
         {!all.length && <Empty>No {tab}</Empty>}
       </div>
       <footer>
-        <button type="button" onClick={() => go({ at: 'rows', table, match: [] })}>
+        <button type="button" onClick={() => go({ at: 'rows', table, filters: [] })}>
           <Rows3 size={14} />
           View rows
         </button>

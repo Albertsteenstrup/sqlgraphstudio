@@ -10,7 +10,6 @@ type Studio = {
   route: Route
   table: Table | null
   go: (route: Route) => void
-  swap: (route: Route) => void
   open: (dialog: Dialog) => void
   toggleRail: () => void
   sql: string

@@ -22,7 +22,7 @@ function Results({ outcome }: { outcome: Outcome | null }) {
         <span className="push" />
         <Csv data={data} name="results" />
       </div>
-      <Grid columns={data.columns} rows={data.rows} empty={<Empty>The query returned no rows.</Empty>} />
+      <Grid place={data} columns={data.columns} rows={data.rows} empty={<Empty>The query returned no rows.</Empty>} />
     </>
   )
 }

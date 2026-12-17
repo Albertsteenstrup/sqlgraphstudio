@@ -7,8 +7,7 @@ import {
   useRef,
   useState,
   type KeyboardEvent,
-  type PointerEvent,
-  type ToggleEvent
+  type PointerEvent
 } from 'react'
 import { Bar } from './bar.tsx'
 import { CardView, type Heat } from './card.tsx'
@@ -30,7 +29,7 @@ import { formatRoute } from './route.ts'
 import { joinSQL } from './sql.ts'
 import { animate, useStudio } from './studio.tsx'
 import type { Database, Edge, Route, Table } from './types.ts'
-import { Empty, IconButton, Modal, SearchBox, TableName } from './ui.tsx'
+import { Empty, IconButton, Modal, Popup, SearchBox, TableName } from './ui.tsx'
 import './graph.css'
 
 function Finder({ start, close }: { start: Table; close: () => void }) {
@@ -143,55 +142,38 @@ function draw(db: Database, route: Route, routes: Edge[][], opened: readonly str
   return units.length ? mapScene(units, canvas) : null
 }
 
-function Joint({ id, link, flat }: { id: string; link: NonNullable<Card['link']>; flat: boolean }) {
+function Joint({ link, flat }: { link: NonNullable<Card['link']>; flat: boolean }) {
   const { openSQL } = useStudio()
   const { start, edges, out, at, angle } = link
-  const button = useRef<HTMLButtonElement>(null)
   const [first] = edges
   if (!first) return null
   const ends = [start.label, first.other.label]
   const name = (out ? ends : ends.toReversed()).join(' → ')
-
-  function place(e: ToggleEvent<HTMLDivElement>) {
-    const box = button.current?.getBoundingClientRect()
-    if (!box || e.newState === 'closed') return
-    const below = box.y < innerHeight / 2
-    Object.assign(e.currentTarget.style, {
-      left: between(142, box.x + box.width / 2, innerWidth - 142) + 'px',
-      top: below ? box.bottom + 6 + 'px' : 'auto',
-      bottom: below ? 'auto' : innerHeight - box.y + 6 + 'px'
-    })
-  }
   return (
-    <>
-      <button
-        ref={button}
-        type="button"
-        className={'joint ' + (out ? 'out' : 'in')}
-        aria-label={'Link ' + name}
-        popoverTarget={id}
-        style={flat ? {} : { left: at.x, top: at.y, rotate: angle + 'deg' }}
-      >
+    <Popup
+      className={'joint ' + (out ? 'out' : 'in')}
+      aria-label={'Link ' + name}
+      style={flat ? {} : { left: at.x, top: at.y, rotate: angle + 'deg' }}
+      face={
         <svg width="10" height="10" viewBox="-5 -5 10 10" aria-hidden="true">
           <path d="M-4 -3.5L4 0L-4 3.5z" />
         </svg>
-      </button>
-      <div id={id} popover="auto" className="link-card" onBeforeToggle={place}>
-        <strong>{name}</strong>
-        {edges.map(edge => (
-          <section key={edge.id}>
-            {edge.keys.map((key, i) => (
-              <code key={key}>{out ? `${key} → ${edge.target[i]}` : `${edge.target[i]} → ${key}`}</code>
-            ))}
-            {edge.filled !== null && <small>{percent(edge.filled)} filled</small>}
-            <button type="button" onClick={() => openSQL(joinSQL(start, [edge]))}>
-              <Terminal size={14} />
-              Join in SQL
-            </button>
-          </section>
-        ))}
-      </div>
-    </>
+      }
+    >
+      <strong>{name}</strong>
+      {edges.map(edge => (
+        <section key={edge.id}>
+          {edge.keys.map((key, i) => (
+            <code key={key}>{out ? `${key} → ${edge.target[i]}` : `${edge.target[i]} → ${key}`}</code>
+          ))}
+          {edge.filled !== null && <small>{percent(edge.filled)} filled</small>}
+          <button type="button" onClick={() => openSQL(joinSQL(start, [edge]))}>
+            <Terminal size={14} />
+            Join in SQL
+          </button>
+        </section>
+      ))}
+    </Popup>
   )
 }
 
@@ -292,7 +274,7 @@ export function Graph() {
     const list = e.target.closest('.list')
     if (!pinch && list && list.scrollHeight > list.clientHeight) return
     e.preventDefault()
-    node.querySelector<HTMLElement>('.link-card:popover-open')?.hidePopover()
+    node.querySelector<HTMLElement>('.popup:popover-open')?.hidePopover()
     const box = node.getBoundingClientRect()
     const unit = e.deltaMode === WheelEvent.DOM_DELTA_LINE ? 16 : 1
     if (pinch) zoom(Math.exp(-e.deltaY * unit * 0.008), { x: e.clientX - box.x, y: e.clientY - box.y }, false)
@@ -305,7 +287,7 @@ export function Graph() {
   }, [])
 
   function grab(e: PointerEvent<HTMLDivElement>) {
-    if (flat || e.button !== 0 || (e.target instanceof Element && e.target.closest('.card, button, .hit, .link-card')))
+    if (flat || e.button !== 0 || (e.target instanceof Element && e.target.closest('.card, button, .hit, .popup')))
       return
     e.currentTarget.setPointerCapture(e.pointerId)
     grip.current = { x: e.clientX, y: e.clientY }
@@ -385,7 +367,7 @@ export function Graph() {
                     </small>
                   </h3>
                 )}
-                {card.link && <Joint id={'link-' + card.id} link={card.link} flat={flat} />}
+                {card.link && <Joint link={card.link} flat={flat} />}
                 <article
                   className={'card' + (card.open ? ' open' : '')}
                   style={{

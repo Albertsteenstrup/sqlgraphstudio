@@ -1,4 +1,5 @@
 import type { Catalog, CatalogField, CatalogTable, TableId } from '../shared/schema.ts'
+import type { Condition } from './filters.ts'
 
 export type Tone = 'plain' | 'teal' | 'blue' | 'grape' | 'amber' | 'rose' | 'cyan' | 'moss' | 'coral'
 
@@ -38,12 +39,16 @@ export type Database = Pick<Catalog, 'name' | 'engine' | 'sample'> & {
   schemas: SchemaSummary[]
 }
 
-export type Match = { column: string; value: string }[]
+export type Rule = Condition | 'only' | 'except'
+
+export type Filter = { column: string; rule: Rule; values: string[] }
+
+export type Sort = { column: string; desc: boolean }
 
 export type Route =
   | { at: 'overview' }
   | { at: 'group'; group: Group }
   | { at: 'table'; table: Table }
   | { at: 'path'; table: Table; to: Table; choice: number }
-  | { at: 'rows'; table: Table; match: Match; filter?: Match[number] | undefined }
+  | { at: 'rows'; table: Table; filters: Filter[]; sort?: Sort | undefined }
   | { at: 'sql' }

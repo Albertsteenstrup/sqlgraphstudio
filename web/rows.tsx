@@ -1,244 +1,197 @@
-import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, X } from 'lucide-react'
-import type { Parameter, QueryResult } from '../shared/schema.ts'
-import { quote } from '../shared/text.ts'
+import { useMemo, useRef, useState } from 'react'
+import { ArrowUpRight, ChevronLeft, ChevronRight, Redo2, Undo2, Waypoints, X } from 'lucide-react'
+import type { RowEdit } from '../shared/schema.ts'
 import { api, messageOf } from './api.ts'
 import { Bar } from './bar.tsx'
-import { between, number, rowCount } from './format.ts'
-import { Csv, Grid, textOf, Value, type Sort } from './grid.tsx'
+import { ColumnMenu, type Place } from './column-menu.tsx'
+import { applyEdits, matches, plan, type Change, type Step } from './edits.ts'
+import { describe, pageSize, rowsQuery } from './filters.ts'
+import { number, rowCount, textOf } from './format.ts'
+import { Csv, Grid } from './grid.tsx'
+import { useQuery } from './query.ts'
 import { formatRoute } from './route.ts'
 import { useStudio } from './studio.tsx'
-import type { Database, Edge, Match, Route, Table } from './types.ts'
-import { Empty, IconButton, LinkRow, Notice, SearchBox } from './ui.tsx'
+import type { Edge, Route, Table } from './types.ts'
+import { closePopup, Empty, IconButton, LinkRow, Notice, Popup } from './ui.tsx'
 
-const pageSize = 50
-
-type View = { place: string; page: number; sort: Sort | null; selected: number | null }
-type Place = Omit<Extract<Route, { at: 'rows' }>, 'at'>
-type Answer = { request: string } & ({ data: QueryResult } | { error: string })
-
-const asText = (name: string) => `CAST(${quote(name)} AS TEXT)`
-
-function pageQuery(engine: Database['engine'], { table, match, filter }: Place, { page, sort }: View) {
-  const params: Parameter[] = []
-  const bind = (value: string) => {
-    params.push(value)
-    return engine === 'PostgreSQL' ? '$' + params.length : '?'
+function linked(link: Edge, valueOf: (key: string) => unknown): Route | null {
+  const values = link.keys.map(valueOf)
+  if (values.some(value => value === null || value === undefined)) return null
+  return {
+    at: 'rows',
+    table: link.other,
+    filters: link.target.map((column, i) => ({ column, rule: 'only', values: [textOf(values[i])] }))
   }
-  const untyped = (name: string) => engine === 'SQLite' && table.fields.find(f => f.name === name)?.type === 'any'
-  const clauses = match.map(m => `${untyped(m.column) ? asText(m.column) : quote(m.column)} = ${bind(m.value)}`)
-  if (filter?.value) {
-    const pattern = bind('%' + filter.value.replace(/[\\%_]/g, '\\$&') + '%')
-    clauses.push(`LOWER(${asText(filter.column)}) LIKE LOWER(${pattern}) ESCAPE '\\'`)
-  }
-  const order = table.fields.filter(f => f.pk && f.name !== sort?.column).map(f => quote(f.name))
-  if (sort) order.unshift(quote(sort.column) + (sort.desc ? ' DESC' : ' ASC'))
-  const where = clauses.length ? ' WHERE ' + clauses.join(' AND ') : ''
-  const ordering = order.length ? ' ORDER BY ' + order.join(', ') : ''
-  const sql = `SELECT * FROM ${table.id}${where}${ordering} LIMIT ${pageSize + 1} OFFSET ${page * pageSize}`
-  return { sql, params }
 }
 
-function follow(link: Edge, valueOf: (key: string) => unknown): Route | null {
-  const match = link.target.map((column, i) => ({ column, value: valueOf(link.keys[i] ?? '') ?? null }))
-  if (match.some(m => m.value === null)) return null
-  return { at: 'rows', table: link.other, match: match.map(m => ({ ...m, value: textOf(m.value) })) }
-}
+type FollowProps = { table: Table; links: Edge[]; column: string; valueOf: (key: string) => unknown }
 
-type RecordProps = { table: Table; columns: string[]; row: unknown[]; position: number; close: () => void }
-
-function Record({ table, columns, row, position, close }: RecordProps) {
+function Follow({ table, links, column, valueOf }: FollowProps) {
   const { go } = useStudio()
-  const back = table.links
-    .filter(l => l.other === table)
-    .map(l => ({ ...l, keys: l.target, target: l.keys, out: false }))
-  const links = [...table.links, ...back].flatMap(link => {
-    const to = follow(link, key => row[columns.indexOf(key)])
+  const ways = links.flatMap(link => {
+    const to = link.keys.includes(column) && linked(link, valueOf)
     return to ? [{ link, to }] : []
   })
+  const [first] = ways
+  if (!first) return null
+  if (ways.length === 1)
+    return (
+      <a className="follow" href={formatRoute(first.to)} tabIndex={-1} title={'Open ' + first.link.other.label}>
+        <ArrowUpRight size={13} />
+      </a>
+    )
   return (
-    <aside className="record" aria-label={'Row ' + number(position)}>
-      <header className="line">
-        <h2>Row {number(position)}</h2>
-        <span className="push" />
-        <IconButton icon={X} label="Close record" onClick={close} />
-      </header>
-      {links.length > 0 && (
-        <section>
-          <small>Follow</small>
-          <div>
-            {links.map(({ link, to }) => (
-              <LinkRow key={`${link.id}${link.out}`} table={table} link={link} onClick={() => go(to)} />
-            ))}
-          </div>
-        </section>
-      )}
-      <dl>
-        {columns.map((name, i) => (
-          <div key={name}>
-            <dt>{name}</dt>
-            <dd>
-              <Value value={row[i]} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    </aside>
+    <Popup className="follow" tabIndex={-1} title="Open linked rows" face={<Waypoints size={13} />}>
+      {ways.map(({ link, to }) => (
+        <LinkRow
+          key={`${link.id}${link.out}`}
+          table={table}
+          link={link}
+          onClick={e => {
+            closePopup(e)
+            go(to)
+          }}
+        />
+      ))}
+    </Popup>
   )
 }
 
-function Page({ table, match, filter }: Place) {
-  const { db, go, swap } = useStudio()
-  const { column, value: term } = filter ?? { column: table.fields[0]?.name ?? '', value: '' }
-  const place = formatRoute({ at: 'rows', table, match, filter })
-  const fresh: View = { place, page: 0, sort: null, selected: null }
-  const [stored, setView] = useState(fresh)
-  const view = stored.place === place ? stored : fresh
-  const { selected } = view
-  const select = (index: number | null) => setView({ ...view, selected: index })
-  const [answer, setAnswer] = useState<Answer | null>(null)
-  const grid = useRef<HTMLDivElement>(null)
-  const request = JSON.stringify(pageQuery(db.engine, { table, match, filter }, view))
-  const wait = term ? 220 : 0
+function Page({ place }: { place: Place }) {
+  const { db, go } = useStudio()
+  const { table, filters } = place
+  const address = formatRoute({ at: 'rows', ...place })
+  const [stored, setPage] = useState({ address, page: 0 })
+  const page = stored.address === address ? stored.page : 0
+  const { request, loading, error, data, change } = useQuery(rowsQuery(db.engine, table, place, page))
 
-  useEffect(() => {
-    let late = false
-    const timer = setTimeout(async () => {
-      const next = await api('query', JSON.parse(request)).then(
-        data => ({ request, data }),
-        (error: unknown) => ({ request, error: messageOf(error) })
-      )
-      if (!late) setAnswer(next)
-    }, wait)
-    return () => {
-      late = true
-      clearTimeout(timer)
-    }
-  }, [request, wait])
+  const [history, setHistory] = useState<{ past: Step[]; future: Step[] }>({ past: [], future: [] })
+  const [pending, setPending] = useState<RowEdit[]>([])
+  const [problem, setProblem] = useState('')
+  const queue = useRef<Promise<unknown>>(Promise.resolve())
 
-  function change(patch: Partial<View>) {
-    grid.current?.scrollTo({ top: 0 })
-    setView({ ...view, page: 0, selected: null, ...patch })
-  }
-  function contain(next: Match[number]) {
-    const to: Route = { at: 'rows', table, match, filter: next }
-    change({ place: formatRoute(to) })
-    swap(to)
-  }
-  const loading = answer?.request !== request
-  const error = !loading && 'error' in answer ? answer.error : null
-  const result = answer && 'data' in answer ? answer.data : null
-  const columns = result?.columns ?? table.fields.map(f => f.name)
-  const rows = result?.rows.slice(0, pageSize) ?? []
-  const row = selected === null ? null : rows[selected]
-  const offset = view.page * pageSize
+  const links = useMemo(() => {
+    const back = table.links.filter(link => link.other === table)
+    return [...table.links, ...back.map(link => ({ ...link, keys: link.target, target: link.keys, out: false }))]
+  }, [table])
+  const columns = data?.columns ?? table.fields.map(({ name }) => name)
+  const rows = applyEdits(columns, data?.rows.slice(0, pageSize) ?? [], pending)
+  const offset = page * pageSize
   const last = offset + rows.length
-  const filtered = match.length > 0 || term !== ''
+  const editable = new Set(table.fields.filter(field => field.editable).map(({ name }) => name))
 
-  const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
-    if (selected === null || (event.target instanceof Element && event.target.closest('input, select, dialog'))) return
-    const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
-    if (event.key === 'Escape') select(null)
+  async function save(edits: RowEdit[]) {
+    setProblem('')
+    setPending(now => [...now, ...edits])
+    const turn = queue.current.then(() => api('edit', { table: { schema: table.schema, name: table.name }, edits }))
+    queue.current = turn.catch(() => {})
+    try {
+      const saved = await turn
+      change(now => now.map(row => saved[edits.findIndex(({ key }) => matches(columns, row, key))] ?? row))
+    } catch (reason) {
+      setProblem(messageOf(reason))
+      throw reason
+    } finally {
+      setPending(now => now.filter(edit => !edits.includes(edit)))
+    }
+  }
+
+  function write(changes: Change[]) {
+    try {
+      const step = plan(table, columns, rows, changes)
+      if (!step.redo.length) return
+      setHistory(({ past }) => ({ past: [...past, step], future: [] }))
+      save(step.redo).catch(() => setHistory(now => ({ ...now, past: now.past.filter(each => each !== step) })))
+    } catch (reason) {
+      setProblem(messageOf(reason))
+    }
+  }
+
+  function replay(way: 'undo' | 'redo') {
+    const { past, future } = history
+    const step = (way === 'undo' ? past : future).at(-1)
     if (!step) return
-    event.preventDefault()
-    select(between(0, selected + step, rows.length - 1))
-  })
-  useEffect(() => {
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [])
-
-  function href(name: string, value: unknown) {
-    const link = table.links.find(l => l.out && l.keys.length === 1 && l.keys[0] === name)
-    const to = link && follow(link, () => value)
-    return to ? formatRoute(to) : undefined
+    setHistory(
+      way === 'undo'
+        ? { past: past.slice(0, -1), future: [...future, step] }
+        : { past: [...past, step], future: future.slice(0, -1) }
+    )
+    save(step[way]).catch(() => {})
   }
 
   return (
     <>
       <Bar>
+        {editable.size > 0 && (
+          <>
+            <IconButton icon={Undo2} label="Undo" disabled={!history.past.length} onClick={() => replay('undo')} />
+            <IconButton icon={Redo2} label="Redo" disabled={!history.future.length} onClick={() => replay('redo')} />
+          </>
+        )}
         <Csv data={loading ? null : { columns, rows }} name={table.label} />
       </Bar>
       <div className="row-tools">
-        <select
-          aria-label="Filter column"
-          value={column}
-          onChange={e => contain({ column: e.target.value, value: term })}
-        >
-          {table.fields.map(f => (
-            <option key={f.name}>{f.name}</option>
-          ))}
-        </select>
-        <SearchBox label="Contains…" value={term} set={value => contain({ column, value })} />
-        {match.map(entry => (
+        {filters.map(filter => (
           <button
             type="button"
             className="chip"
-            key={entry.column}
+            key={filter.column + filter.rule}
             title="Remove this filter"
-            onClick={() => go({ at: 'rows', table, match: match.filter(other => other !== entry), filter })}
+            onClick={() => go({ at: 'rows', ...place, filters: filters.filter(other => other !== filter) })}
           >
-            <span className="clip">
-              {entry.column} = {entry.value}
-            </span>
+            <span className="clip">{describe(filter)}</span>
             <X size={12} />
           </button>
         ))}
         <div className="pager">
+          {!editable.size && (
+            <span title="To edit, use PostgreSQL, a table with a primary key and a user that may update it.">
+              Read-only
+            </span>
+          )}
           {!loading && rows.length > 0 && (
             <span>
               {number(offset + 1)}–{number(last)}
-              {!filtered && (table.rows ?? 0) >= last && ' of ' + rowCount(table)}
+              {!filters.length && (table.rows ?? 0) >= last && ' of ' + rowCount(table)}
             </span>
           )}
           <IconButton
             icon={ChevronLeft}
             label="Previous rows"
-            disabled={!view.page}
-            onClick={() => change({ page: view.page - 1 })}
+            disabled={!page}
+            onClick={() => setPage({ address, page: page - 1 })}
           />
           <IconButton
             icon={ChevronRight}
             label="Next rows"
-            disabled={loading || (result?.rows.length ?? 0) <= pageSize}
-            onClick={() => change({ page: view.page + 1 })}
+            disabled={loading || (data?.rows.length ?? 0) <= pageSize}
+            onClick={() => setPage({ address, page: page + 1 })}
           />
         </div>
       </div>
-      <Notice>{error}</Notice>
+      <Notice>{error ?? problem}</Notice>
       <div className="row-body" aria-busy={loading}>
         <Grid
-          ref={grid}
+          place={request}
           columns={columns}
           rows={rows}
-          types={new Map(table.fields.map(f => [f.name, f.type]))}
+          types={new Map(table.fields.map(({ name, type }) => [name, type]))}
           offset={offset}
-          sorting={{ sort: view.sort, set: sort => change({ sort }) }}
-          selection={{ index: selected, pick: index => !loading && select(index) }}
-          href={href}
+          sort={place.sort}
+          renderMenu={column => <ColumnMenu place={place} column={column} />}
+          renderLinks={(row, column) => (
+            <Follow table={table} links={links} column={column} valueOf={key => row[columns.indexOf(key)]} />
+          )}
+          sheet={loading || !editable.size ? undefined : { editable: column => editable.has(column), write, replay }}
           empty={
             !error && (
-              <Empty>{loading ? 'Loading rows…' : filtered ? 'No rows match.' : 'This table has no rows.'}</Empty>
+              <Empty>{loading ? 'Loading rows…' : filters.length ? 'No rows match.' : 'This table has no rows.'}</Empty>
             )
           }
         />
-        {row && selected !== null && (
-          <Record
-            table={table}
-            columns={columns}
-            row={row}
-            position={offset + selected + 1}
-            close={() => {
-              grid.current?.querySelector<HTMLElement>('[aria-selected=true] button')?.focus()
-              select(null)
-            }}
-          />
-        )}
       </div>
     </>
   )
 }
 
-export const Rows = ({ table, match, filter }: Place) => (
-  <Page key={formatRoute({ at: 'rows', table, match })} table={table} match={match} filter={filter} />
-)
+export const Rows = ({ place }: { place: Place }) => <Page key={place.table.id} place={place} />

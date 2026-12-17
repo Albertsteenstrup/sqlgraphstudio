@@ -1,6 +1,6 @@
 # Agent rules
 
-SQL Graph Studio is a local web app. A person connects a PostgreSQL or SQLite database and explores its schema as a graph. It only reads.
+SQL Graph Studio is a local web app. A person connects a PostgreSQL or SQLite database and explores its schema as a graph and its rows as a spreadsheet.
 
 | Folder | Holds | May import |
 |---|---|---|
@@ -12,8 +12,10 @@ SQL Graph Studio is a local web app. A person connects a PostgreSQL or SQLite da
 
 ## Product
 
-- Never write to a connected database. Keep each guard that makes a connection read-only.
+- Change a connected database in one place only: `edit` in `server/postgres.ts`, with the cells that the person edits. It takes names and values, never SQL. An agent never calls it on its own.
+- Run every other query read-only, and keep each guard that makes it so.
 - The app never stores or logs a connection string or a password. They stay in memory. Show them only in the field where the person types them.
+- An agent groups the tables with `graph-clusters` after it connects a database, and again when tables were added or removed. It does not wait to be asked.
 - An agent saves a connection only where the person wants it: `.env` by default, and never `.env` when they choose another place.
 - Put no name, rule or special case of one database in the code. The sample is data.
 - Keep one way to do each action. Leave out text that repeats a title, a label or a count.

@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto'
-import type { Catalog, Failure, Parameter, QueryResult } from '../shared/schema.ts'
+import type { Catalog, EditInput, Failure, Parameter, QueryResult } from '../shared/schema.ts'
 
 export type Source = {
   catalog: () => Promise<Catalog>
   query: (sql: string, params: Parameter[]) => Promise<QueryResult>
+  edit?: (input: EditInput) => Promise<unknown[][]>
   close: () => Promise<void> | void
 }
 

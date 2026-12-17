@@ -44,7 +44,7 @@ export function Bar({ children }: { children?: ReactNode }) {
         set={next => {
           if (next === view) return
           if (next === 'sql') go({ at: 'sql' })
-          else if (next === 'rows' && first) go({ at: 'rows', table: first, match: [] })
+          else if (next === 'rows' && first) go({ at: 'rows', table: first, filters: [] })
           else go(table ? { at: 'table', table } : { at: 'overview' })
         }}
         items={[
