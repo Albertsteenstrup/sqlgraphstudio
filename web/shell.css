@@ -50,6 +50,9 @@
     min-width: 0;
     line-height: 1.35;
   }
+  .database > :last-child {
+    margin-left: auto;
+  }
   .database strong {
     font-size: 14px;
     color: var(--ink);
@@ -176,6 +179,24 @@
       opacity: 0.55;
     }
   }
+  .saved {
+    display: grid;
+    gap: 6px;
+    max-height: 30dvh;
+    overflow-y: auto;
+    margin-bottom: 18px;
+  }
+  .saved button {
+    justify-content: flex-start;
+    border: 1px solid var(--edge);
+  }
+  .saved [aria-pressed='true'] {
+    color: var(--deep);
+    background: var(--wash);
+  }
+  .saved > button > :last-child:not(.clip) {
+    margin-left: auto;
+  }
   .connection {
     display: grid;
     gap: 14px;
@@ -187,6 +208,11 @@
   }
   .connection input {
     font-weight: 400;
+  }
+  .connection textarea {
+    font: 12px/1.5 var(--mono);
+    word-break: break-all;
+    resize: none;
   }
   ::file-selector-button {
     margin-right: 10px;

@@ -1,9 +1,18 @@
 import type { z } from 'zod'
-import type { Catalog, Failure, PostgresInput, QueryInput, QueryResult, Session } from '../shared/schema.ts'
+import type {
+  Catalog,
+  DatabaseName,
+  Failure,
+  PostgresInput,
+  QueryInput,
+  QueryResult,
+  Session
+} from '../shared/schema.ts'
 
 type Actions = {
   catalog: { input: null; output: Catalog }
-  disconnect: { input: null; output: Catalog }
+  databases: { input: null; output: string[] }
+  open: { input: z.input<typeof DatabaseName>; output: Catalog }
   query: { input: z.input<typeof QueryInput>; output: QueryResult }
   postgres: { input: z.input<typeof PostgresInput>; output: Session }
   sqlite: { input: File; output: Session }
@@ -11,7 +20,7 @@ type Actions = {
 
 const tokenKey = 'studio:token'
 export const keepToken = (token: string) => sessionStorage.setItem(tokenKey, token)
-export const hasToken = () => sessionStorage.getItem(tokenKey) !== null
+export const readToken = () => sessionStorage.getItem(tokenKey) ?? ''
 export const dropToken = () => sessionStorage.removeItem(tokenKey)
 
 export class ApiError extends Error {
@@ -29,7 +38,7 @@ export async function api<A extends keyof Actions>(
   input: Actions[A]['input']
 ): Promise<Actions[A]['output']> {
   const file = input instanceof File
-  const headers = new Headers({ 'X-Studio': sessionStorage.getItem(tokenKey) ?? '' })
+  const headers = new Headers({ 'X-Studio': encodeURIComponent(readToken()) })
   if (file) headers.set('X-Name', encodeURIComponent(input.name))
   else headers.set('Content-Type', 'application/json')
   const response = await fetch('/api/' + action, {

@@ -7,13 +7,14 @@ SQL Graph Studio is a local web app. A person connects a PostgreSQL or SQLite da
 | `web/` | The page: React, TypeScript and plain CSS | `shared/` |
 | `server/` | The HTTP server, the database readers and the sample | `shared/` |
 | `shared/` | Zod schemas and types that both sides use | nothing |
-| `Skills/` | The skill `graph-clusters`, linked from `.claude/` and `.agents/` | nothing |
+| `Skills/` | The skills `connect-database` and `graph-clusters`, linked from `.claude/` and `.agents/` | nothing |
 | `.local/` | Working files. Git ignores this folder. | nothing |
 
 ## Product
 
 - Never write to a connected database. Keep each guard that makes a connection read-only.
-- Never store, log or show a connection string or a password. They stay in memory.
+- The app never stores or logs a connection string or a password. They stay in memory. Show them only in the field where the person types them.
+- An agent saves a connection only where the person wants it: `.env` by default, and never `.env` when they choose another place.
 - Put no name, rule or special case of one database in the code. The sample is data.
 - Keep one way to do each action. Leave out text that repeats a title, a label or a count.
 - Keep the table, the group, the path and the row filter in the address, so that Back and reload work.

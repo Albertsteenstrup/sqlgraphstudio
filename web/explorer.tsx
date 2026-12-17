@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Eye, Search, Star, Table2, type LucideIcon } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsUpDown, Eye, Search, Star, Table2, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { TableId } from '../shared/schema.ts'
 import { number, plural, rowCount, size } from './format.ts'
@@ -26,22 +26,6 @@ type Section = { key: string; label: string; icon: LucideIcon | Group['tone']; t
 const focus = (node: HTMLElement | null) => node?.focus()
 
 const groupKey = (group: Group) => 'group:' + group.label
-
-function Logo() {
-  return (
-    <svg viewBox="0 0 32 32" width="30" height="30" fill="none" aria-hidden="true">
-      <rect width="32" height="32" rx="9" fill="#08786b" />
-      <path d="M10 10h7q5 0 5 5v7M10 22v-7q0-5 5-5" stroke="#adf5dd" strokeWidth="2" />
-      <path
-        d="M8 7h4v6H7V7zM8 19h4v6H7v-6zM20 19h4v6h-5v-6z"
-        fill="#fff"
-        stroke="#fff"
-        strokeLinejoin="round"
-        strokeWidth="1"
-      />
-    </svg>
-  )
-}
 
 function Schemas({ schemas, show }: { schemas: SchemaSummary[]; show: (names: string[]) => void }) {
   const shown = schemas.filter(schema => schema.shown).map(schema => schema.name)
@@ -131,7 +115,7 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
       <button type="button" ref={focus} className="scrim" aria-label="Close sidebar" onClick={toggleRail} />
       <aside className="explorer">
         <button type="button" className="database" onClick={() => open('connection')}>
-          <Logo />
+          <img src="/logo.svg" width="30" height="30" alt="" />
           <span>
             <strong className="clip">{db.name}</strong>
             <small className="clip">
@@ -140,6 +124,7 @@ export function Explorer({ search, pins, togglePin, showSchemas }: ExplorerProps
                 : db.engine + ' · ' + plural(db.tables.filter(({ view }) => !view).length, 'table')}
             </small>
           </span>
+          <ChevronsUpDown size={15} />
         </button>
         <SearchBox
           ref={search}

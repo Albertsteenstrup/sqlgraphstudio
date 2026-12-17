@@ -13,6 +13,8 @@ export const QueryInput = z.object({
   params: z.array(Parameter).default([])
 })
 
+export const DatabaseName = z.string()
+
 export const PostgresInput = z.object({
   uri: z.string().trim().min(1, 'Enter a PostgreSQL connection URI.'),
   ca: z.string().nullable(),

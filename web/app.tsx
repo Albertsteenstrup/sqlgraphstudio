@@ -133,26 +133,19 @@ function App() {
   }
   useEffect(openHome, [])
 
-  function load(next: Catalog) {
-    location.hash = formatRoute({ at: 'overview' })
-    setCatalog(next)
-  }
-
-  if (catalog) return <Workspace key={catalog.key} catalog={catalog} load={load} />
+  if (catalog) return <Workspace key={catalog.key} catalog={catalog} load={setCatalog} />
   return (
     <main className="start">
       <Empty>
         {error ? messageOf(error) : 'Opening the database…'}
         {error !== null && (
           <div className="line">
-            {expired && (
-              <button type="button" className="primary" onClick={() => connect(true)}>
-                Connect
-              </button>
-            )}
+            <button type="button" onClick={() => connect(true)}>
+              Connect
+            </button>
             <button
               type="button"
-              className={expired ? undefined : 'primary'}
+              className="primary"
               onClick={() => {
                 setError(null)
                 openHome()
@@ -163,7 +156,7 @@ function App() {
           </div>
         )}
       </Empty>
-      {connecting && <Connection load={load} close={() => connect(false)} />}
+      {connecting && <Connection load={setCatalog} close={() => connect(false)} />}
     </main>
   )
 }

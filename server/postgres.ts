@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs'
 import { Pool, TypeOverrides, types, type PoolClient } from 'pg'
 import type { z } from 'zod'
 import type { CatalogTable, PostgresInput, TableId } from '../shared/schema.ts'
@@ -57,7 +58,10 @@ function connectionError(error: Error & { code?: string }, database: string) {
   if (message.includes('does not support SSL'))
     return new SourceError('The server has no TLS. Add sslmode=disable to the URI to connect without encryption.')
   if (/CERT|UNABLE_TO|CRL|INVALID_CA|HOSTNAME_MISMATCH/.test(code))
-    return new SourceError('The server certificate could not be verified.', 'certificate')
+    return new SourceError(
+      'The server certificate could not be verified. Add its root certificate, for example as sslrootcert in the URI.',
+      'certificate'
+    )
   if (/ENOTFOUND|EAI_AGAIN|ENETUNREACH|EHOSTUNREACH/.test(code))
     return new SourceError(
       'The host could not be reached. Check its name. On Supabase, use the session pooler URI when your network has no IPv6.'
@@ -68,15 +72,24 @@ function connectionError(error: Error & { code?: string }, database: string) {
   return new SourceError('The connection failed: ' + message)
 }
 
-export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>): Source {
-  const { tls, ...address } = parseConnection(uri)
+function readRoot(path: string) {
+  try {
+    return readFileSync(path, 'utf8')
+  } catch {
+    throw new SourceError('The file in sslrootcert could not be read. Check its path.')
+  }
+}
+
+export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>, name?: string): Source {
+  const { tls, root, ...address } = parseConnection(uri)
   const { host, port, user, database } = address
+  const trusted = ca ?? (root && readRoot(root))
   const key = fingerprint(JSON.stringify([host, port, user, database]))
   const pool = new Pool({
     ...address,
     ssl: tls !== 'off' && {
       rejectUnauthorized: !unverified && (tls === 'verify' || ca !== null),
-      ...(ca !== null && { ca })
+      ...(trusted && { ca: trusted })
     },
     connectionTimeoutMillis: 15_000,
     query_timeout: 15_000,
@@ -118,7 +131,7 @@ export function postgres({ uri, ca, unverified }: z.infer<typeof PostgresInput>)
           const to = ids.get(destination)
           return from && to ? [{ from, to, keys, target }] : []
         })
-        return { key, name: database, engine: 'PostgreSQL', sample: false, clusters: null, tables, links }
+        return { key, name: name ?? database, engine: 'PostgreSQL', sample: false, clusters: null, tables, links }
       }),
     query: (sql, params) =>
       read(async client => {

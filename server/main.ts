@@ -5,7 +5,7 @@ import { basename, extname, join } from 'node:path'
 import { buffer } from 'node:stream/consumers'
 import { build } from 'esbuild'
 import { z } from 'zod'
-import { PostgresInput, QueryInput, type Failure, type Session } from '../shared/schema.ts'
+import { DatabaseName, PostgresInput, QueryInput, type Failure, type Session } from '../shared/schema.ts'
 import { postgres } from './postgres.ts'
 import { SourceError, type Source } from './source.ts'
 import { sqliteSource } from './sqlite-process.ts'
@@ -17,6 +17,7 @@ const idle = 8 * 60 * 60 * 1000
 const contentTypes = new Map([
   ['.js', 'text/javascript'],
   ['.css', 'text/css'],
+  ['.svg', 'image/svg+xml'],
   ['.woff2', 'font/woff2']
 ])
 const security = {
@@ -39,6 +40,7 @@ const { outputFiles } = await build({
 })
 const assets = new Map(outputFiles.map(file => ['/' + basename(file.path), file.contents]))
 assets.set('/', await readFile(join(root, 'web/index.html')))
+assets.set('/logo.svg', await readFile(join(root, 'web/logo.svg')))
 
 const sessions = new Map<string, { source: Source; timer: NodeJS.Timeout }>()
 
@@ -50,18 +52,32 @@ const failure = (error: unknown): Failure => {
   }
 }
 
-async function openHome() {
-  const uri = process.env.DATABASE_URL
-  if (!uri) return sqliteSource(null)
-  const source = postgres({ uri, ca: null, unverified: false })
-  await source.catalog()
+const saved = new Map<string, string>()
+for (const key of Object.keys(process.env).toSorted((a, b) => a.localeCompare(b))) {
+  const uri = process.env[key]
+  const [found, name = 'Default'] = /^DATABASE_URL(?:_(.+))?$/.exec(key) ?? []
+  if (found && uri) saved.set(name.replaceAll('_', ' '), uri)
+}
+const names = saved.size ? [...saved.keys()] : ['Sample']
+const opened = new Map<string, Source>()
+
+function open(name: string) {
+  const uri = saved.get(name)
+  const source = opened.get(name) ?? (uri ? postgres({ uri, ca: null, unverified: false }, name) : sqliteSource(null))
+  opened.set(name, source)
   return source
 }
 
-const home = await openHome().catch(error => {
-  console.error(failure(error).error)
-  process.exit(1)
-})
+function current(token: string) {
+  const session = sessions.get(token)
+  if (session) {
+    session.timer.refresh()
+    return session.source
+  }
+  const name = names.find(each => !token || each === token)
+  if (name) return open(name)
+  throw new SourceError('The connection expired. Connect again.', 'expired')
+}
 
 async function drop(token: string) {
   const session = sessions.get(token)
@@ -99,22 +115,20 @@ async function json<T>(request: IncomingMessage, schema: z.ZodType<T>) {
 }
 
 async function act(request: IncomingMessage, token: string) {
-  const session = sessions.get(token)
-  session?.timer.refresh()
-  const current = () => {
-    if (token && !session) throw new SourceError('The connection expired. Connect again.', 'expired')
-    return session?.source ?? home
-  }
   switch (request.url) {
     case '/api/catalog':
-      return current().catalog()
+      return current(token).catalog()
     case '/api/query': {
       const { sql, params } = await json(request, QueryInput)
-      return current().query(sql, params)
+      return current(token).query(sql, params)
     }
-    case '/api/disconnect':
+    case '/api/databases':
+      return names
+    case '/api/open': {
+      const catalog = await current(await json(request, DatabaseName)).catalog()
       await drop(token)
-      return home.catalog()
+      return catalog
+    }
     case '/api/postgres':
       return connect(postgres(await json(request, PostgresInput)), token)
     case '/api/sqlite': {
@@ -148,13 +162,14 @@ const server = createServer(async (request, response) => {
     return response.writeHead(403).end()
   response.setHeader('Content-Type', 'application/json')
   try {
-    return response.end(JSON.stringify(await act(request, token), encode))
+    return response.end(JSON.stringify(await act(request, decodeURIComponent(token)), encode))
   } catch (error) {
     return response.writeHead(400).end(JSON.stringify(failure(error)))
   }
 })
 server.listen(port, '127.0.0.1', () => console.log('SQL Graph Studio  http://' + hosts[0]))
 process.on('exit', () => {
-  for (const source of [home, ...[...sessions.values()].map(session => session.source)]) void source.close()
+  for (const source of [...opened.values(), ...[...sessions.values()].map(session => session.source)])
+    void source.close()
 })
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit())

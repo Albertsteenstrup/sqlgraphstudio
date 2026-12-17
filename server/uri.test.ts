@@ -12,12 +12,13 @@ test('a raw password may hold every URI delimiter', () => {
     user: 'postgres.ref',
     password,
     database: 'my db',
-    tls: 'verify'
+    tls: 'verify',
+    root: null
   })
 })
 
 test('a local host needs no user, password or port', () => {
-  const local = { port: 5432, user: userInfo().username, password: '', database: 'app', tls: 'off' }
+  const local = { port: 5432, user: userInfo().username, password: '', database: 'app', tls: 'off', root: null }
   assert.deepEqual(parseConnection('postgres://localhost/app'), { host: 'localhost', ...local })
   assert.deepEqual(parseConnection('postgres://[::1]/app'), { host: '::1', ...local })
 })
@@ -29,6 +30,11 @@ test('sslmode sets the TLS mode', () => {
   assert.equal(tls('no-verify'), 'encrypt')
   for (const mode of ['allow', 'prefer', 'require', 'verify-ca', 'verify-full']) assert.equal(tls(mode), 'verify')
   assert.equal(parseConnection('postgres://u@localhost/app?sslmode=verify-full').tls, 'verify')
+})
+
+test('sslrootcert names the root certificate file', () => {
+  const { root, tls: mode } = parseConnection('postgres://u:p@db.example.org/app?sslrootcert=certs/root%201.crt')
+  assert.deepEqual([root, mode], ['certs/root 1.crt', 'verify'])
 })
 
 test('each error says what to do and holds no secret', () => {

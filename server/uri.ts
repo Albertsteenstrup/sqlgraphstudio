@@ -27,7 +27,8 @@ export function parseConnection(uri: string) {
   const local = ['localhost', '127.0.0.1', '::1'].includes(host.toLowerCase())
   if (!local && !parts.user) throw new SourceError('Add the database user to the URI.')
   if (!local && !parts.password) throw new SourceError('Add the database password to the URI.')
-  const mode = new URLSearchParams(parts.query).get('sslmode') ?? (local ? 'disable' : 'verify-full')
+  const options = new URLSearchParams(parts.query)
+  const mode = options.get('sslmode') ?? (local ? 'disable' : 'verify-full')
   const tls = tlsModes.get(mode)
   if (!tls) throw new SourceError('Set sslmode to disable, no-verify or verify-full.')
   return {
@@ -36,6 +37,7 @@ export function parseConnection(uri: string) {
     user: parts.user ? decode(parts.user) : userInfo().username,
     password: decode(parts.password ?? ''),
     database: decode(parts.database),
-    tls
+    tls,
+    root: options.get('sslrootcert')
   }
 }

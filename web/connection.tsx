@@ -1,6 +1,7 @@
-import { useState, type SubmitEvent } from 'react'
+import { useEffect, useState, type SubmitEvent } from 'react'
+import { Check, Database } from 'lucide-react'
 import type { Catalog } from '../shared/schema.ts'
-import { api, ApiError, dropToken, hasToken, keepToken, messageOf } from './api.ts'
+import { api, ApiError, keepToken, messageOf, readToken } from './api.ts'
 import { Modal, Notice, Tabs } from './ui.tsx'
 
 type ConnectionProps = { load: (catalog: Catalog) => void; close: () => void }
@@ -10,6 +11,11 @@ export function Connection({ load, close }: ConnectionProps) {
   const [error, setError] = useState('')
   const [untrusted, setUntrusted] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [names, setNames] = useState<string[]>([])
+  const here = readToken() || names[0]
+  useEffect(() => {
+    api('databases', null).then(setNames, problem => setError(messageOf(problem)))
+  }, [])
 
   async function attempt(connect: () => Promise<Catalog>) {
     setError('')
@@ -19,7 +25,6 @@ export function Connection({ load, close }: ConnectionProps) {
       close()
     } catch (problem) {
       setError(messageOf(problem))
-      if (problem instanceof ApiError && problem.code === 'certificate') setUntrusted(true)
     }
     setBusy(false)
   }
@@ -37,21 +42,35 @@ export function Connection({ load, close }: ConnectionProps) {
               uri: String(form.get('uri')),
               ca: root instanceof File && root.size ? await root.text() : null,
               unverified: form.has('unverified')
+            }).catch(problem => {
+              if (problem instanceof ApiError && problem.code === 'certificate') setUntrusted(true)
+              throw problem
             })
       keepToken(token)
       return catalog
     })
   }
 
-  const disconnect = () =>
+  const open = (name: string) =>
     attempt(async () => {
-      const catalog = await api('disconnect', null)
-      dropToken()
+      const catalog = await api('open', name)
+      keepToken(name)
       return catalog
     })
 
   return (
     <Modal title="Connect a database" close={close}>
+      {names.some(name => name !== here) && (
+        <div className="saved" role="group" aria-label="Saved databases">
+          {names.map(name => (
+            <button type="button" key={name} aria-pressed={name === here} disabled={busy} onClick={() => open(name)}>
+              <Database size={15} />
+              <span className="clip">{name}</span>
+              {name === here && <Check size={15} />}
+            </button>
+          ))}
+        </div>
+      )}
       <Tabs
         label="Database type"
         value={kind}
@@ -69,12 +88,17 @@ export function Connection({ load, close }: ConnectionProps) {
           <>
             <label>
               Connection URI
-              <input
+              <textarea
                 name="uri"
-                type="password"
+                rows={3}
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="postgresql://user:password@host:5432/database"
+                onKeyDown={e => {
+                  if (e.key !== 'Enter') return
+                  e.preventDefault()
+                  e.currentTarget.form?.requestSubmit()
+                }}
                 required
               />
             </label>
@@ -110,11 +134,6 @@ export function Connection({ load, close }: ConnectionProps) {
         )}
         <small>Read-only. Connection details stay in memory on this computer.</small>
         <div className="line">
-          {hasToken() && (
-            <button type="button" onClick={disconnect} disabled={busy}>
-              Disconnect
-            </button>
-          )}
           <button className="primary push" disabled={busy}>
             {busy ? 'Connecting…' : 'Connect'}
           </button>

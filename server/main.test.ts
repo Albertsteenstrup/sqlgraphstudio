@@ -22,10 +22,15 @@ const start = (env: NodeJS.ProcessEnv) =>
     env: { PATH: process.env.PATH, ...env }
   })
 
-const port = await freePort()
-const child = start({ PORT: String(port) })
-after(() => child.kill())
-await once(child.stdout, 'data')
+async function serve(env: NodeJS.ProcessEnv) {
+  const port = await freePort()
+  const child = start({ PORT: String(port), ...env })
+  after(() => child.kill())
+  await once(child.stdout, 'data')
+  return port
+}
+
+const port = await serve({})
 
 async function send(method: string, path: string, headers: OutgoingHttpHeaders, body: string | Uint8Array = '') {
   const outgoing = request({ host: '127.0.0.1', port, method, path, headers })
@@ -47,6 +52,7 @@ test('the page loads from both local names only', async () => {
   for (const host of [local, `localhost:${port}`]) assert.equal((await send('GET', '/', { Host: host })).status, 200)
   assert.equal((await send('GET', '/app.js', { Host: local })).type, 'text/javascript')
   assert.equal((await send('GET', '/app.css', { Host: local })).type, 'text/css')
+  assert.equal((await send('GET', '/logo.svg', { Host: local })).type, 'image/svg+xml')
   assert.equal((await send('GET', '/', { Host: `example.org:${port}` })).status, 403)
   assert.equal((await send('GET', '/package.json', { Host: local })).status, 404)
 })
@@ -86,12 +92,29 @@ test('an upload opens, answers and closes', async () => {
   db.close()
   assert.deepEqual([data.catalog.name, data.catalog.tables[0].name], ['Dýr.sqlite', 'pets'])
   assert.deepEqual((await act('query', { sql: 'SELECT * FROM pets' }, data.token)).data.rows, [[null]])
-  assert.equal((await act('disconnect', null, data.token)).data.key, 'sample')
+  assert.equal((await act('open', 'Sample', data.token)).data.key, 'sample')
   assert.equal((await act('catalog', null, data.token)).data.code, 'expired')
 })
 
-test('a database that does not open stops the start without its URI', async () => {
-  const closed = start({ PORT: '0', DATABASE_URL: `postgres://me:s3cret@localhost:${await freePort()}/app` })
-  const [output, [code]] = await Promise.all([text(closed.stderr), once(closed, 'exit')])
-  assert.deepEqual([output, code], ['The server refused the connection. Check the host and the port.\n', 1])
+test('each DATABASE_URL is a saved database, and one that fails keeps its URI secret', async () => {
+  const uri = `postgres://me:s3cret@localhost:${await freePort()}/app`
+  const saved = await serve({
+    DATABASE_URL_Webshop_EU: uri,
+    DATABASE_URL_HR: uri,
+    DATABASE_URL_Zürich: uri,
+    DATABASE_URLS: uri
+  })
+  const host = `127.0.0.1:${saved}`
+  const ask = (action: string, input: unknown, token = '') =>
+    fetch(`http://${host}/api/${action}`, {
+      method: 'POST',
+      headers: { Origin: 'http://' + host, 'X-Studio': token },
+      body: JSON.stringify(input)
+    }).then(response => response.json())
+  assert.deepEqual(await ask('databases', null), ['HR', 'Webshop EU', 'Zürich'])
+  const refused = { error: 'The server refused the connection. Check the host and the port.', code: 'failed' }
+  assert.deepEqual(await ask('catalog', null), refused)
+  assert.deepEqual(await ask('open', 'Webshop EU'), refused)
+  assert.deepEqual(await ask('catalog', null, encodeURIComponent('Zürich')), refused)
+  assert.equal((await ask('catalog', null, 'Other')).code, 'expired')
 })
